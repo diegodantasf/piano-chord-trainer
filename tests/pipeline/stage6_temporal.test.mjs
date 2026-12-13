@@ -100,6 +100,47 @@ describe('Pipeline Stage 6: 60 fps Temporal Stability, Onset Synchrony & Anti-Fl
     }
   });
 
+  describe('Scenario E: Full-88-Key Real-Piano Chords (A0..C8, Phone HPF, 5-Octave Wide & Low Slash G/B1)', () => {
+    for (const [clipId, byProfile] of Object.entries(details.full_range_88key_chords)) {
+      for (const profileId of PROFILES) {
+        it(`[${clipId}/${profileId}] confirms target in Block mode with zero ghost chords and completes step`, () => {
+          const { sim, clipSpec, firstMatch, confirmLatencyMs, unexpectedChords } = byProfile[profileId];
+
+          assert.ok(
+            firstMatch !== undefined && confirmLatencyMs >= confirmMs - 20 && confirmLatencyMs <= 650,
+            `[${clipId}/${profileId}] expected ${clipSpec.expectedChord} confirms cleanly (latency=${confirmLatencyMs}ms)`
+          );
+          assert.deepEqual(
+            unexpectedChords,
+            [],
+            `[${clipId}/${profileId}] zero ghost or sustain-tail subset chords (got ${JSON.stringify(unexpectedChords)})`
+          );
+          assert.equal(
+            sim.session.completed,
+            true,
+            `[${clipId}/${profileId}] PracticeSession completes target ${clipSpec.targetSeq} in Block mode`
+          );
+          assert.equal(
+            sim.session.wrongChordEvents,
+            0,
+            `[${clipId}/${profileId}] 0 false misplays`
+          );
+        });
+      }
+    }
+  });
+
+  describe('Scenario F: Adversarial Isolated Single Note C1 (Sub-C2 Overtone Rejection)', () => {
+    for (const profileId of PROFILES) {
+      it(`[${profileId}] produces zero confirmed chord frames, pill flickers, or key flickers`, () => {
+        const { liveFrames, pillFrames, keyFrames } = details.single_c1_overtone_reject[profileId];
+        assert.equal(liveFrames, 0, `[single_c1/${profileId}] isolated C1 must produce 0 confirmed chord frames`);
+        assert.equal(pillFrames, 0, `[single_c1/${profileId}] isolated C1 must produce 0 pill flickers`);
+        assert.equal(keyFrames, 0, `[single_c1/${profileId}] isolated C1 must produce 0 key flickers`);
+      });
+    }
+  });
+
   it('matches locked golden reference goldens/stage6_temporal.json', () => {
     assertMatchesGolden('stage6_temporal', data);
   });

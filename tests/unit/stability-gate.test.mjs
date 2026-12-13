@@ -316,4 +316,111 @@ describe('ChordStabilityGate', () => {
     assert.equal(snap.inGlitchGrace, false);
     assert.equal(snap.confirmed.key, '7:');
   });
+
+  it('bridges <= 55 ms candidate beating dips without incrementing candidateMs, while still rejecting 110 ms blips', () => {
+    const gate = new ChordStabilityGate();
+    assert.equal(gate.candidateGlitchGraceMs, TIMING_DEFAULTS.CANDIDATE_GLITCH_GRACE_MS);
+
+    const detA = makeDetection('9:', 0.80);
+    const detA5 = makeDetection('9:5', 0.70);
+    const detF = makeDetection('5:', 0.85);
+    const chA = makeChroma(9, 21, [21, 28, 37]);
+    const chF = makeChroma(5, 53, [53, 57, 60]);
+
+    // Accumulate 100 ms (5 x 20 ms) of A
+    let snap;
+    for (let i = 0; i < 5; i++) {
+      snap = gate.update(detA, chA, { hasLiveAudio: true, dtMs: 20, holdTimeMs: 300 });
+    }
+    assert.equal(snap.candidateMs, 100);
+    assert.equal(snap.isConfirmedLive, false);
+
+    // 2-frame (40 ms <= 55 ms) unison-string beating dip to A5 pauses candidateMs without advancing it
+    snap = gate.update(detA5, chA, { hasLiveAudio: true, dtMs: 20, holdTimeMs: 300 });
+    assert.equal(snap.candidateMs, 100);
+    assert.equal(snap.isConfirmedLive, false);
+    snap = gate.update(detA5, chA, { hasLiveAudio: true, dtMs: 20, holdTimeMs: 300 });
+    assert.equal(snap.candidateMs, 100);
+    assert.equal(snap.isConfirmedLive, false);
+
+    // Returning to A resumes from 100 ms and confirms after 6 more frames (120 ms -> 220 ms)
+    for (let i = 0; i < 5; i++) {
+      snap = gate.update(detA, chA, { hasLiveAudio: true, dtMs: 20, holdTimeMs: 300 });
+      assert.equal(snap.isConfirmedLive, false);
+    }
+    assert.equal(snap.candidateMs, 200);
+    snap = gate.update(detA, chA, { hasLiveAudio: true, dtMs: 20, holdTimeMs: 300 });
+    assert.equal(snap.isConfirmedLive, true);
+    assert.equal(snap.justConfirmed, true);
+    assert.equal(snap.confirmed.key, '9:');
+
+    // Silence immediately clears candidate state; a 120 ms blip still never confirms
+    gate.reset({ clearSticky: true });
+    for (let i = 0; i < 6; i++) {
+      snap = gate.update(detF, chF, { hasLiveAudio: true, dtMs: 20, holdTimeMs: 300 });
+      assert.equal(snap.isConfirmedLive, false);
+    }
+    snap = gate.update(null, null, { hasLiveAudio: false, dtMs: 20, holdTimeMs: 300 });
+    assert.equal(snap.candidateMs, 0);
+    assert.equal(snap.isConfirmedLive, false);
+
+    // Dip > 55 ms (60 ms = 3 x 20 ms) of noise resets candidateMs cleanly
+    for (let i = 0; i < 4; i++) {
+      gate.update(detA, chA, { hasLiveAudio: true, dtMs: 20, holdTimeMs: 300 });
+    }
+    const noiseDet = makeDetection(null, 0, { isNoise: true });
+    gate.update(noiseDet, null, { hasLiveAudio: true, dtMs: 20, holdTimeMs: 300 });
+    gate.update(noiseDet, null, { hasLiveAudio: true, dtMs: 20, holdTimeMs: 300 });
+    snap = gate.update(noiseDet, null, { hasLiveAudio: true, dtMs: 20, holdTimeMs: 300 });
+    assert.equal(snap.candidateMs, 0);
+  });
+
+  it('blocks same-strike sustain-tail subset power chords (G -> G5) while allowing fresh G5 after silence and legato chord changes', () => {
+    const gate = new ChordStabilityGate();
+    const detG = makeDetection('7:', 0.85);
+    const detG5 = makeDetection('7:5', 0.80);
+    const detC = makeDetection('0:', 0.85);
+    const chG = makeChroma(7, 31, [31, 38, 83, 86, 91]);
+    const chG5 = makeChroma(7, 31, [31, 38]);
+    const chC = makeChroma(0, 48, [48, 60, 64, 67]);
+
+    // 1. Confirm G major triad
+    let snap;
+    for (let i = 0; i < 11; i++) {
+      snap = gate.update(detG, chG, { hasLiveAudio: true, dtMs: 20, holdTimeMs: 300 });
+    }
+    assert.equal(snap.isConfirmedLive, true);
+    assert.equal(snap.confirmed.key, '7:');
+
+    // 2. High 3rd (B5) decays away on the same continuous strike, leaving G5 for 600 ms:
+    // G drops cleanly after 80 ms glitch grace, and G5 MUST NEVER confirm on this strike!
+    for (let i = 0; i < 30; i++) {
+      snap = gate.update(detG5, chG5, { hasLiveAudio: true, dtMs: 20, holdTimeMs: 300 });
+      if (snap.confirmed) {
+        assert.notEqual(snap.confirmed.key, '7:5', 'decaying G5 tail must not confirm after G on same strike');
+      }
+    }
+    assert.equal(snap.isConfirmedLive, false);
+    assert.equal(snap.lastRecognized.key, '7:');
+
+    // 3. Legato chord change to C (introduces new pitch classes C, E) confirms in exact 220 ms!
+    for (let i = 0; i < 10; i++) {
+      snap = gate.update(detC, chC, { hasLiveAudio: true, dtMs: 20, holdTimeMs: 300 });
+      assert.equal(snap.isConfirmedLive, false);
+    }
+    snap = gate.update(detC, chC, { hasLiveAudio: true, dtMs: 20, holdTimeMs: 300 });
+    assert.equal(snap.isConfirmedLive, true);
+    assert.equal(snap.justConfirmed, true);
+    assert.equal(snap.confirmed.key, '0:');
+
+    // 4. Release to silence (!hasLiveAudio) and strike a fresh G5 -> confirms G5 normally in 220 ms!
+    gate.update(null, null, { hasLiveAudio: false, dtMs: 20, holdTimeMs: 300 });
+    for (let i = 0; i < 11; i++) {
+      snap = gate.update(detG5, chG5, { hasLiveAudio: true, dtMs: 20, holdTimeMs: 300 });
+    }
+    assert.equal(snap.isConfirmedLive, true);
+    assert.equal(snap.justConfirmed, true);
+    assert.equal(snap.confirmed.key, '7:5');
+  });
 });
+

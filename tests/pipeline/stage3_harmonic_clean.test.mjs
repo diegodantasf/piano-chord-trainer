@@ -33,9 +33,10 @@ describe('Pipeline Stage 3: MIDI Harmonic & VRM Overtone Attenuation', () => {
         }
 
         if (sc.coreMidis) {
+          const minStrong = sc.minCoreStrong ?? 3;
           assert.ok(
-            m.strongChordTones >= 3,
-            `[${sc.id}/${profileId}] at least 3 core chord fundamentals preserved >= 0.05 (got ${m.strongChordTones})`
+            m.strongChordTones >= minStrong,
+            `[${sc.id}/${profileId}] at least ${minStrong} core fundamental(s) preserved >= 0.05 (got ${m.strongChordTones})`
           );
         }
       });

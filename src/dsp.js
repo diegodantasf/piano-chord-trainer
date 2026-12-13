@@ -7,45 +7,28 @@
     throw new Error('ChordTheory module must be loaded before dsp.js.');
   }
 
-  const { CATALOG } = Theory;
-
-  const MIN_MIDI = 36; // C2
-  const MAX_MIDI = 96; // C7
-
-  // ===========================================================================
-  // 1. MIC BANDPASS FILTER SPEC, PIANO PROFILES & TIMING CONSTANTS
-  // ===========================================================================
-  // W3C Web Audio BiquadFilterNode uses dB for highpass/lowpass Q:
-  // Q_dB = 20 * log10(Q_lin). 4th-order Butterworth pairs:
-  //   Stage 1: Q_lin = 0.54119610 -> -5.33290 dB
-  //   Stage 2: Q_lin = 1.30656296 -> +2.32260 dB
-  const MIC_FILTER_SPEC = {
-    highpassHz: 52,
-    lowpassHz: 3000,
-    lowpassNyquistRatio: 0.45,
-    butterworthQDb: [-5.33290, 2.32260],
-    butterworthQLin: [0.54119610, 1.30656296],
-  };
-
-  function getMicFilterStages(sampleRate = 48000) {
-    const sr = sampleRate || 48000;
-    const hpHz = MIC_FILTER_SPEC.highpassHz;
-    const lpHz = Math.min(MIC_FILTER_SPEC.lowpassHz, Math.floor(sr * MIC_FILTER_SPEC.lowpassNyquistRatio));
-    const [qDb1, qDb2] = MIC_FILTER_SPEC.butterworthQDb;
-    const [qLin1, qLin2] = MIC_FILTER_SPEC.butterworthQLin;
-    return [
-      { type: 'highpass', frequencyHz: hpHz, qDb: qDb1, qLin: qLin1 },
-      { type: 'highpass', frequencyHz: hpHz, qDb: qDb2, qLin: qLin2 },
-      { type: 'lowpass',  frequencyHz: lpHz, qDb: qDb1, qLin: qLin1 },
-      { type: 'lowpass',  frequencyHz: lpHz, qDb: qDb2, qLin: qLin2 },
-    ];
+  const Frontend = (rootScope && rootScope.ChordDSPFrontend)
+    || (typeof require === 'function' ? require('./dsp-frontend.js') : null);
+  if (!Frontend) {
+    throw new Error('ChordDSPFrontend module must be loaded before dsp.js.');
   }
 
+  const { CATALOG } = Theory;
+  const {
+    MIN_MIDI,
+    nominalInharmonicityB,
+    inharmonicPartialFreqHz,
+  } = Frontend;
+
+  // ===========================================================================
+  // 1. PIANO PROFILES & TIMING CONSTANTS
+  // ===========================================================================
   const TIMING_DEFAULTS = {
     CHORD_CONFIRM_MS: 220,
     CONFIRM_MIN_CONFIDENCE: 0.50,
     SUSTAIN_MIN_CONFIDENCE: 0.42,
     LIVE_GLITCH_GRACE_MS: 80,
+    CANDIDATE_GLITCH_GRACE_MS: 55,
     BLOCK_WINDOW_MS: 165,
     MISPLAY_HOLD_MS: 120,
   };
@@ -55,8 +38,8 @@
       id: 'default',
       label: 'Default Piano',
       shortLabel: 'Default',
-      minFreqHz: 60,
-      maxFreqHz: 2600,
+      minFreqHz: 48,
+      maxFreqHz: 4450,
       dynamicRangeDb: 40,
       maxDevSemitones: 0.42,
       harmGate: 0.04,
@@ -67,16 +50,26 @@
       h3SubUpper: 0.78,
       h3UpperMidi: 72,
       h4Sub: 0,
-      h5Sub: 0.22,
-      h6Sub: 0.16,
-      h7Sub: 0.12,
+      h5Sub: 0.32,
+      h6Sub: 0.22,
+      h7Sub: 0.34,
+      h9Sub: 0.14,
+      // Copper-wound bass strings (A0..E2): strong soundboard-peak upper partials
+      h3SubBass: 0.96,
+      h5SubBass: 0.90,
+      h6SubBass: 0.88,
+      h7SubBass: 0.82,
+      h9SubBass: 0.48,
+      h10SubBass: 0.72,
+      h12SubBass: 0.62,
+      h14SubBass: 0.66,
       minNoteAmp: 0.025,
       compressExp: 0.72,
       bassWeight: 1.0,
       rolloffStartMidi: 79,
       rolloffSlope: 0.08,
       rolloffFloor: 0.30,
-      foldMaxMidi: 88,
+      foldMaxMidi: 108,
       octaveRestWeight: 0.25,
       lowBassThreshRatio: 0.35,
       completenessMinW: 0.62,
@@ -88,8 +81,8 @@
       id: 'clp845',
       label: 'Yamaha CLP-845',
       shortLabel: 'CLP-845',
-      minFreqHz: 55,
-      maxFreqHz: 2800,
+      minFreqHz: 48,
+      maxFreqHz: 4450,
       dynamicRangeDb: 44,
       maxDevSemitones: 0.38,
       harmGate: 0.04,
@@ -102,14 +95,23 @@
       h4Sub: 0.18,
       h5Sub: 0.38,
       h6Sub: 0.30,
-      h7Sub: 0.28,
+      h7Sub: 0.42,
+      h9Sub: 0.20,
+      h3SubBass: 0.98,
+      h5SubBass: 0.94,
+      h6SubBass: 0.92,
+      h7SubBass: 0.86,
+      h9SubBass: 0.54,
+      h10SubBass: 0.78,
+      h12SubBass: 0.68,
+      h14SubBass: 0.72,
       minNoteAmp: 0.020,
       compressExp: 0.56,
       bassWeight: 0.82,
       rolloffStartMidi: 74,
       rolloffSlope: 0.075,
       rolloffFloor: 0.28,
-      foldMaxMidi: 91,
+      foldMaxMidi: 108,
       octaveRestWeight: 0.12,
       lowBassThreshRatio: 0.22,
       completenessMinW: 0.52,
@@ -119,154 +121,305 @@
     },
   };
 
-  function chooseFftSize(sampleRate) {
-    return sampleRate && sampleRate <= 24000 ? 8192 : 16384;
+  function resolveProfile(profileId) {
+    if (profileId && typeof profileId === 'object') return profileId;
+    return PIANO_PROFILES[profileId] || PIANO_PROFILES.default;
   }
 
-  function computeWindowRms(timeBuf, sampleRate) {
-    const N = timeBuf.length;
-    const winLen = Math.min(N, Math.max(512, Math.round((sampleRate || 48000) * 0.045)));
-    const start = Math.max(0, N - winLen);
-    let sumSq = 0;
-    for (let i = start; i < N; i++) sumSq += timeBuf[i] * timeBuf[i];
-    return Math.sqrt(sumSq / Math.max(1, N - start));
+  // Stage 2 wrapper resolving profileId before delegating to ChordDSPFrontend
+  function computeSpectralPeaks(freqDb, sampleRate, fftSize, a4Hz, profileId = 'default', opts = null) {
+    return Frontend.computeSpectralPeaks(freqDb, sampleRate, fftSize, a4Hz, resolveProfile(profileId), opts);
   }
 
   // ===========================================================================
-  // 2. STAGE 2: SPECTRAL CREST NOISE GATE & PARABOLIC FFT PEAK PICKING
+  // 3. STAGE 3: NON-CASCADING, INHARMONIC-AWARE HARMONIC DE-EMPHASIS
   // ===========================================================================
-  function computeSpectralPeaks(freqDb, sampleRate, fftSize, a4Hz, profileId = 'default') {
-    const p = PIANO_PROFILES[profileId] || PIANO_PROFILES.default;
-    const binHz = sampleRate / fftSize;
-    const minBin = Math.max(2, Math.floor(p.minFreqHz / binHz));
-    const maxBin = Math.min(freqDb.length - 2, Math.ceil(p.maxFreqHz / binHz));
-
-    let maxDb = -120;
-    let peakK = minBin;
-    let sumDb = 0;
-    let binCount = 0;
-    for (let k = minBin; k <= maxBin; k++) {
-      const v = freqDb[k];
-      if (Number.isFinite(v) && v > maxDb) {
-        maxDb = v;
-        peakK = k;
-      }
-      sumDb += Math.max(-115, Number.isFinite(v) ? v : -115);
-      binCount++;
+  function expectedPartialHz(m, n, noteFreqHz, combFlags, a4Hz) {
+    const useMeasuredF0 = noteFreqHz && m >= 36 && noteFreqHz[m] > 0 && !(combFlags && combFlags[m]);
+    if (useMeasuredF0) {
+      const B = nominalInharmonicityB(m);
+      return n * noteFreqHz[m] * Math.sqrt((1 + B * n * n) / (1 + B));
     }
+    return inharmonicPartialFreqHz(m, n, a4Hz);
+  }
 
-    // Global crest + local spectral prominence gate rejects both white and 1/f pink/HVAC noise
-    const meanDb = binCount > 0 ? sumDb / binCount : -115;
-    const crestDb = binCount > 0 ? maxDb - meanDb : 0;
+  // Two-signal protection for genuinely played RH chord tones colliding with LH harmonics:
+  //   Signal A: own upper harmonics (H2/H3 of target u) that are negligible for m's overtone
+  //   Signal B: exact parabolic pitch offset (12-TET / Railsback-stretched note sits sharp of pure H5/H7/H14)
+  function computeRhProtection(m, n, u, tgtAmp, noteAmp, noteFreqHz, combFlags, a4Hz, maxM) {
+    let scale = 1.0;
+    let capFrac = 1.0;
 
-    const locLo = Math.max(minBin, peakK - 36);
-    const locHi = Math.min(maxBin, peakK + 36);
-    let localSum = 0;
-    let localCount = 0;
-    for (let k = locLo; k <= locHi; k++) {
-      if (Math.abs(k - peakK) <= 4) continue;
-      const v = freqDb[k];
-      localSum += Math.max(-115, Number.isFinite(v) ? v : -115);
-      localCount++;
-    }
-    const localMeanDb = localCount > 0 ? localSum / localCount : meanDb;
-    const localCrestDb = binCount > 0 ? maxDb - localMeanDb : 0;
+    if (tgtAmp <= 0.02) return { scale, capFrac };
 
-    const isNoise = (maxDb < -88) || (crestDb < 17.5) || (localCrestDb < 15.0);
-    const noteAmp = new Float32Array(MAX_MIDI + 1);
-    if (isNoise) {
-      return { noteAmp, maxDb, meanDb, crestDb, localCrestDb, isNoise: true };
-    }
-
-    const floorDb = Math.max(-92, maxDb - p.dynamicRangeDb);
-    const devScale = 2 * p.maxDevSemitones;
-
-    for (let k = minBin; k <= maxBin; k++) {
-      const beta = freqDb[k];
-      if (beta <= floorDb) continue;
-      const alpha = freqDb[k - 1];
-      const gamma = freqDb[k + 1];
-      if (beta > alpha && beta >= gamma) {
-        const denom = alpha - 2 * beta + gamma;
-        let offset = denom !== 0 ? (0.5 * (alpha - gamma)) / denom : 0;
-        if (offset < -0.5) offset = -0.5;
-        if (offset > 0.5) offset = 0.5;
-
-        const exactFreq = (k + offset) * binHz;
-        const peakDb = beta - 0.25 * (alpha - gamma) * offset;
-        const midiFloat = 69 + 12 * Math.log2(exactFreq / a4Hz);
-        const midi = Math.round(midiFloat);
-        if (midi < MIN_MIDI || midi > MAX_MIDI) continue;
-
-        const dev = Math.abs(midiFloat - midi);
-        if (dev > p.maxDevSemitones) continue;
-
-        const tuneW = Math.cos((Math.PI * dev) / devScale);
-        const relLinear = Math.pow(10, (peakDb - maxDb) / 20);
-        const val = relLinear * tuneW * tuneW;
-        if (val > noteAmp[midi]) noteAmp[midi] = val;
+    // Signal B first: exact parabolic pitch offset (when Stage 2 frequencies are available).
+    // For bass strings (m <= 40), if a peak sits squarely ON m's inharmonic partial H5/H7/H10/H14
+    // (centsDelta < 7c for H5/H10 or < 12c for H7/H14), it is mathematically m's own overtone —
+    // do not allow Signal A (which can see m's own H15/H21) to falsely protect it!
+    let provenBassOvertone = false;
+    if (noteFreqHz && noteFreqHz[u] > 0) {
+      const fPart = expectedPartialHz(m, n, noteFreqHz, combFlags, a4Hz);
+      if (fPart > 0) {
+        const centsDelta = 1200 * Math.log2(noteFreqHz[u] / fPart);
+        if (n === 5) {
+          if (centsDelta >= 8.0) {
+            scale = Math.min(scale, 0.20);
+            capFrac = Math.min(capFrac, 0.45);
+          } else if (m <= 40 && centsDelta < 7.0) {
+            provenBassOvertone = true;
+          }
+        } else if (n === 10) {
+          // At n=10, stiff-string inharmonicity (+100*B/2 ~ +14c) cancels -13.7c pure-5th offset,
+          // so never override Signal A on H10 (allows played E5 with E6/B6 to stay protected over C2).
+          if (centsDelta >= 8.0) {
+            scale = Math.min(scale, 0.20);
+            capFrac = Math.min(capFrac, 0.45);
+          }
+        } else if (n === 7 || n === 14) {
+          if (centsDelta >= 14.0) {
+            scale = Math.min(scale, 0.15);
+            capFrac = Math.min(capFrac, 0.40);
+          } else if (m <= 40 && centsDelta < 12.0) {
+            provenBassOvertone = true;
+          }
+        } else if ((n === 3 || n === 6) && u >= 84 && centsDelta >= 10.0) {
+          scale = Math.min(scale, 0.25);
+          capFrac = Math.min(capFrac, 0.45);
+        }
       }
     }
 
-    return { noteAmp, maxDb, meanDb, crestDb, localCrestDb, isNoise: false };
+    if (provenBassOvertone) return { scale, capFrac };
+
+    // Signal A: own-harmonic evidence
+    if (n === 5 || n === 7) {
+      const ownH3 = u + 19 <= maxM ? noteAmp[u + 19] : 0;
+      const ownH2 = (u >= 72 && u + 12 <= maxM) ? noteAmp[u + 12] : 0;
+      if (ownH3 > Math.max(0.025, tgtAmp * 0.18) || ownH2 > Math.max(0.025, tgtAmp * 0.25)) {
+        scale = Math.min(scale, 0.25);
+        capFrac = Math.min(capFrac, 0.45);
+      }
+    } else if (n === 6 && u >= 72) {
+      // Restrict H6 own-harmonic protection to C5+ (u >= 72): below C5, bass H18/H12 sits at u+19/u+12
+      const ownH3 = u + 19 <= maxM ? noteAmp[u + 19] : 0;
+      const ownH2 = u + 12 <= maxM ? noteAmp[u + 12] : 0;
+      if (ownH3 > Math.max(0.025, tgtAmp * 0.18) || ownH2 > Math.max(0.025, tgtAmp * 0.25)) {
+        scale = Math.min(scale, 0.25);
+        capFrac = Math.min(capFrac, 0.45);
+      }
+    } else if (n === 10 || n === 12 || n === 14 || n === 24) {
+      const ownH2 = u + 12 <= maxM ? noteAmp[u + 12] : 0;
+      const ownH3 = u + 19 <= maxM ? noteAmp[u + 19] : 0;
+      if (ownH2 > Math.max(0.03, tgtAmp * 0.28) || ownH3 > Math.max(0.025, tgtAmp * 0.20)) {
+        scale = Math.min(scale, 0.25);
+        capFrac = Math.min(capFrac, 0.45);
+      }
+    } else if (n === 3 && m >= 40 && u >= 80) {
+      // Restrict H3 own-harmonic protection to G#5+ (u >= 80): for mid G3->D5 (u=74), u+19=A6 is G3 H9
+      const ownH3 = u + 19 <= maxM ? noteAmp[u + 19] : 0;
+      const ownH2 = u + 12 <= maxM ? noteAmp[u + 12] : 0;
+      if (ownH3 > Math.max(0.025, tgtAmp * 0.18) || ownH2 > Math.max(0.025, tgtAmp * 0.25)) {
+        scale = Math.min(scale, 0.25);
+        capFrac = Math.min(capFrac, 0.45);
+      }
+    }
+
+    return { scale, capFrac };
   }
 
-  // ===========================================================================
-  // 3. STAGE 3: MIDI-LEVEL HARMONIC & VRM SYMPATHETIC RESONANCE DE-EMPHASIS
-  // ===========================================================================
-  function attenuateHarmonics(noteAmp, profileId = 'default') {
-    const p = PIANO_PROFILES[profileId] || PIANO_PROFILES.default;
+  function attenuateHarmonics(noteAmp, profileId = 'default', meta = null) {
+    const p = resolveProfile(profileId);
+    const maxM = noteAmp.length - 1;
     const cleanAmp = new Float32Array(noteAmp);
+    // Non-cascading true-fundamental shadow prevents unplayed octave harmonics (C2->C3->C4->C5)
+    // from firing phantom overtone subtractions onto genuine RH treble notes.
+    const fundAmp = new Float32Array(noteAmp);
     const assistCap = p.h2AssistCap || 0.72;
 
-    for (let m = MIN_MIDI; m <= 76; m++) {
-      const f0 = cleanAmp[m];
-      const rawF0 = noteAmp[m];
-      const h2 = m + 12 <= MAX_MIDI ? noteAmp[m + 12] : 0;
-      const h2Assisted = p.h2Assist > 0 && m <= 59 && rawF0 >= 0.015 && h2 >= 0.35;
-      if (f0 < p.harmGate && !h2Assisted) continue;
+    const combFlags = meta && meta.combFlags;
+    const combPeakPartial = meta && meta.combPeakPartial;
+    const noteFreqHz = meta && meta.noteFreqHz;
+    const a4Hz = (meta && meta.a4Hz) || 440;
 
-      const effF0 = Math.max(f0, h2Assisted ? rawF0 : 0);
+    // Guard helper: for extreme treble C7..C8 (u >= 96) where H2 > 4.2 kHz is above the LPF,
+    // never let weak mid/upper thumps subtract from a stronger treble fundamental.
+    const applySub = (u, sub, effSource) => {
+      if (u > maxM || sub <= 0) return;
+      const tgt = cleanAmp[u];
+      if (tgt <= 0) return;
+      if (u >= 96 && (effSource < 0.35 || effSource <= tgt)) return;
+      cleanAmp[u] = Math.max(0, tgt - sub);
+    };
+
+    const loopMax = Math.min(76, maxM);
+    for (let m = MIN_MIDI; m <= loopMax; m++) {
+      const isCombBass = Boolean(combFlags && combFlags[m]);
+      const f0 = fundAmp[m];
+      const rawF0 = noteAmp[m];
+      const h2 = m + 12 <= maxM ? noteAmp[m + 12] : 0;
+      const h2Assisted = p.h2Assist > 0 && m <= 59 && rawF0 >= 0.015 && h2 >= 0.35;
+      if (f0 < p.harmGate && !h2Assisted && !isCombBass) continue;
+
+      const effF0 = Math.max(f0, h2Assisted ? rawF0 : 0, isCombBass ? rawF0 : 0);
       const src = (p.h2Assist > 0 && h2 > effF0)
         ? Math.min(Math.max(effF0, h2 * p.h2Assist), Math.max(effF0, assistCap))
         : effF0;
 
-      if (p.h2Sub > 0 && m + 12 <= MAX_MIDI) {
-        cleanAmp[m + 12] = Math.max(0, cleanAmp[m + 12] - f0 * p.h2Sub);
+      // Reduce octave shadow in fundAmp without weakening genuinely struck mid-register octaves
+      if (m + 12 <= maxM) {
+        const octDrop = (m >= 36 && noteAmp[m + 12] >= 0.35) ? 0.35 : 0.72;
+        fundAmp[m + 12] = Math.max(0, fundAmp[m + 12] - effF0 * octDrop);
       }
-      if (m + 19 <= MAX_MIDI) {
-        const isUpper = (m + 19) >= p.h3UpperMidi;
-        let sub = src * (isUpper ? p.h3SubUpper : p.h3SubMid);
+      if (m + 24 <= maxM) {
+        // If m+12 is weak (< 0.20, e.g. Steinway C2+C3 with booming C4 = C2 H4 / C3 H2),
+        // strongly shadow fundAmp[m+24] so unplayed C4 doesn't erase RH E6/G6.
+        const twoOctDrop = (m <= 40 && h2 < 0.20) ? 0.75 : 0.30;
+        fundAmp[m + 24] = Math.max(0, fundAmp[m + 24] - effF0 * twoOctDrop);
+      }
+
+      const isSubBass = m <= 35 || isCombBass; // A0..B1 or comb-confirmed sub-bass (C2..E2)
+      const isWoundBass = m <= 40;             // A0..E2 copper-wound bass bridge (strong H5)
+      const bassSrc = (isSubBass && isCombBass && combPeakPartial && combPeakPartial[m] > 0)
+        ? Math.max(src, combPeakPartial[m])
+        : src;
+
+      // H2 (octave)
+      if (p.h2Sub > 0 && m + 12 <= maxM) {
+        applySub(m + 12, f0 * p.h2Sub, f0);
+      }
+
+      // H3 (octave + 5th = m + 19)
+      if (m + 19 <= maxM) {
+        const u = m + 19;
+        const tgt = cleanAmp[u];
+        const isUpper = u >= p.h3UpperMidi;
+        let sub = isSubBass
+          ? bassSrc * p.h3SubBass
+          : src * (isUpper ? p.h3SubUpper : p.h3SubMid);
+
         // Protect genuine mid-register played 5ths over low bass (C2..E3 -> G3..B4)
-        // when the 5th shows its own H3 (m+38), which is negligible for an unplayed overtone
-        if (!isUpper && p.h2Assist > 0 && m <= 52) {
-          const tgt = cleanAmp[m + 19];
-          const tgtH3 = m + 38 <= MAX_MIDI ? noteAmp[m + 38] : 0;
+        if (!isUpper && !isSubBass && p.h2Assist > 0 && m >= 36 && m <= 52) {
+          const tgtH3 = u + 19 <= maxM ? noteAmp[u + 19] : 0;
           if (tgt > 0.03 && tgtH3 > Math.max(0.035, tgt * 0.28)) {
             sub = Math.min(sub * 0.25, tgt * 0.50);
           }
-        } else if (isUpper && p.h2Assist > 0 && m + 26 <= MAX_MIDI) {
-          // If a played 5th at m+7 is present, its H2 sits at m+19 and its H3 sits at m+26
-          // (4.5*f0 of m — non-harmonic of m, zero when the 5th is not played)
-          const tgt = cleanAmp[m + 19];
+        } else if (isUpper && p.h2Assist > 0 && m + 26 <= maxM) {
           const fifthH3 = noteAmp[m + 26];
           if (tgt > 0.08 && fifthH3 > Math.max(0.06, tgt * 0.22)) {
             sub = Math.min(sub * 0.35, tgt * 0.55);
           }
         }
-        cleanAmp[m + 19] = Math.max(0, cleanAmp[m + 19] - sub);
+
+        const prot = computeRhProtection(m, 3, u, tgt, noteAmp, noteFreqHz, combFlags, a4Hz, maxM);
+        if (prot.scale < 1.0) {
+          sub = Math.min(sub * prot.scale, tgt * prot.capFrac);
+        }
+        applySub(u, sub, isSubBass ? bassSrc : src);
       }
-      if (p.h4Sub > 0 && m + 24 <= MAX_MIDI) {
-        cleanAmp[m + 24] = Math.max(0, cleanAmp[m + 24] - src * p.h4Sub);
+
+      // H4 (2 octaves = m + 24): skip if m itself was already cleaned as an overtone
+      // (e.g. G4 = C2 H6 must not fire phantom H4 onto genuinely played RH G6)
+      if (p.h4Sub > 0 && m + 24 <= maxM && cleanAmp[m] >= rawF0 * 0.25) {
+        applySub(m + 24, src * p.h4Sub, src);
       }
-      if (m + 28 <= MAX_MIDI) {
-        cleanAmp[m + 28] = Math.max(0, cleanAmp[m + 28] - src * p.h5Sub);
+
+      // H5 (2 octaves + maj3 = m + 28): wound bass strings (A0..E2) radiate strong H5
+      // (protected by Signal B whenever a real 12-TET major 3rd sits >= +8c sharp)
+      if (m + 28 <= maxM) {
+        const u = m + 28;
+        const tgt = cleanAmp[u];
+        const useBassH5 = isSubBass || isWoundBass;
+        const h5Src = isSubBass ? bassSrc : src;
+        let sub = useBassH5 ? h5Src * p.h5SubBass : src * p.h5Sub;
+        // Avoid letting a shadowed octave harmonic (e.g. C4 = C2 H4) wipe out high RH 3rds (e.g. E6)
+        if (!isSubBass && u >= 84 && fundAmp[m] < noteAmp[m] * 0.65) {
+          sub *= 0.25;
+        }
+        const prot = computeRhProtection(m, 5, u, tgt, noteAmp, noteFreqHz, combFlags, a4Hz, maxM);
+        if (prot.scale < 1.0) sub = Math.min(sub * prot.scale, tgt * prot.capFrac);
+        applySub(u, sub, h5Src);
       }
-      if (m + 31 <= MAX_MIDI) {
-        cleanAmp[m + 31] = Math.max(0, cleanAmp[m + 31] - src * p.h6Sub);
+
+      // H6 (2 octaves + 5th = m + 31)
+      if (m + 31 <= maxM) {
+        const u = m + 31;
+        const tgt = cleanAmp[u];
+        let sub = (isSubBass ? bassSrc * p.h6SubBass : src * p.h6Sub);
+        // If m is an octave shadow of a lower active bass note (fundAmp[m] < noteAmp[m] * 0.65)
+        // and target u >= 84 (C6+), avoid letting shadowed H6 wipe out high RH 5ths (e.g. G6 over C2+C3)
+        if (!isSubBass && u >= 84 && fundAmp[m] < noteAmp[m] * 0.65) {
+          sub *= 0.25;
+        }
+        const prot = computeRhProtection(m, 6, u, tgt, noteAmp, noteFreqHz, combFlags, a4Hz, maxM);
+        if (prot.scale < 1.0) sub = Math.min(sub * prot.scale, tgt * prot.capFrac);
+        applySub(u, sub, isSubBass ? bassSrc : src);
       }
-      if (m + 34 <= MAX_MIDI) {
-        cleanAmp[m + 34] = Math.max(0, cleanAmp[m + 34] - src * p.h7Sub);
+
+      // H7 (2 octaves + min7 = m + 34)
+      if (m + 34 <= maxM) {
+        const u = m + 34;
+        const tgt = cleanAmp[u];
+        let sub = (isSubBass ? bassSrc * p.h7SubBass : src * p.h7Sub);
+        const prot = computeRhProtection(m, 7, u, tgt, noteAmp, noteFreqHz, combFlags, a4Hz, maxM);
+        if (prot.scale < 1.0) sub = Math.min(sub * prot.scale, tgt * prot.capFrac);
+        applySub(u, sub, isSubBass ? bassSrc : src);
+      }
+
+      // H9 (3 octaves + maj2 = m + 38): cleans bass H9 & G3->A6 overtone when foldMaxMidi=108
+      if (m <= 60 && m + 38 <= maxM) {
+        const u = m + 38;
+        const tgt = cleanAmp[u];
+        const coeff = isSubBass ? p.h9SubBass : p.h9Sub;
+        if (coeff > 0 && tgt > 0) {
+          let sub = (isSubBass ? bassSrc : src) * coeff;
+          const ownH2 = u + 12 <= maxM ? noteAmp[u + 12] : 0;
+          if (ownH2 > Math.max(0.03, tgt * 0.25)) sub = Math.min(sub * 0.25, tgt * 0.45);
+          applySub(u, sub, isSubBass ? bassSrc : src);
+        }
+      }
+
+      // Sub-bass high partials inside the mid-piano passband:
+      //   H10 (m + 40): full for A0..B1 (C1->E4); for comb-confirmed C2..E2 only when tgt < 0.35
+      //     (cleans weak E2->G#5 overtone without touching strongly played RH E5 in wide voicings)
+      //   H12 (m + 43) for A0..B1 (e.g. C1 H12 = G4)
+      //   H14 (m + 46) for A0..C2 comb-confirmed (e.g. G1 H14 = F5, B1 H14 = A5, C2 H14 = A#5)
+      //   H24 (m + 55) for A0..E1 (e.g. A0 H24 = E5 at 660 Hz — prevents single A0 -> A5 ghost)
+      if (isSubBass && m <= 40 && m + 40 <= maxM) {
+        const u = m + 40;
+        const tgt = cleanAmp[u];
+        const isLowerOctaveHarmonic = m > 35 && Boolean(combFlags && combFlags[m - 12]);
+        if (m <= 35 || (!isLowerOctaveHarmonic && tgt < 0.35)) {
+          let sub = bassSrc * p.h10SubBass;
+          const prot = computeRhProtection(m, 10, u, tgt, noteAmp, noteFreqHz, combFlags, a4Hz, maxM);
+          if (prot.scale < 1.0) sub = Math.min(sub * prot.scale, tgt * prot.capFrac);
+          applySub(u, sub, bassSrc);
+        }
+      }
+      if (m <= 35 && m + 43 <= maxM) {
+        const u = m + 43;
+        const tgt = cleanAmp[u];
+        let sub = bassSrc * p.h12SubBass;
+        const prot = computeRhProtection(m, 12, u, tgt, noteAmp, noteFreqHz, combFlags, a4Hz, maxM);
+        if (prot.scale < 1.0) sub = Math.min(sub * prot.scale, tgt * prot.capFrac);
+        applySub(u, sub, bassSrc);
+      }
+      if (isSubBass && m <= 36 && m + 46 <= maxM) {
+        const u = m + 46;
+        const tgt = cleanAmp[u];
+        let sub = bassSrc * p.h14SubBass;
+        const prot = computeRhProtection(m, 14, u, tgt, noteAmp, noteFreqHz, combFlags, a4Hz, maxM);
+        if (prot.scale < 1.0) sub = Math.min(sub * prot.scale, tgt * prot.capFrac);
+        applySub(u, sub, bassSrc);
+      }
+      if (m <= 28 && m + 55 <= maxM) {
+        const u = m + 55;
+        const tgt = cleanAmp[u];
+        if (tgt > 0 && tgt < 0.14) {
+          let sub = bassSrc * 0.25;
+          const prot = computeRhProtection(m, 24, u, tgt, noteAmp, noteFreqHz, combFlags, a4Hz, maxM);
+          if (prot.scale < 1.0) sub = Math.min(sub * prot.scale, tgt * prot.capFrac);
+          applySub(u, sub, bassSrc);
+        }
       }
     }
 
@@ -274,33 +427,108 @@
   }
 
   // ===========================================================================
-  // 4. STAGE 4: OCTAVE FOLDING, CHROMA NORMALIZATION & BASS DETECTION
+  // 4. STAGE 4: REGISTER-BALANCED OCTAVE FOLDING, CHROMA & FULL-COMPASS BASS
   // ===========================================================================
-  function foldChromaAndBass(cleanAmp, maxDb, profileId = 'default') {
-    const p = PIANO_PROFILES[profileId] || PIANO_PROFILES.default;
+  function foldChromaAndBass(cleanAmp, maxDb, profileId = 'default', meta = null) {
+    const p = resolveProfile(profileId);
+    const maxM = cleanAmp.length - 1;
+    const foldMax = Math.min(p.foldMaxMidi, maxM);
     const absScale = Math.pow(10, maxDb / 20);
-    const noteEnergy = new Float32Array(MAX_MIDI + 1);
+    const noteEnergy = new Float32Array(maxM + 1);
     const rawPcEnergy = new Float32Array(12);
 
-    for (let m = MIN_MIDI; m <= p.foldMaxMidi; m++) {
-      const a = cleanAmp[m];
-      if (a > p.minNoteAmp) {
-        let regW = 1.0;
-        if (m < 48) {
-          regW = p.bassWeight;
-        } else if (m > p.rolloffStartMidi) {
-          regW = Math.max(p.rolloffFloor, 1.0 - (m - p.rolloffStartMidi) * p.rolloffSlope);
+    const combFlags = meta && meta.combFlags;
+    const rawNoteAmp = meta && meta.noteAmp;
+    const bandStats = meta && meta.bandStats;
+
+    // Context-aware register regime detection (scan full compass with zero gap at MIDI 73-78)
+    let lowMidMax = 0;
+    for (let m = MIN_MIDI; m <= Math.min(78, foldMax); m++) {
+      if (cleanAmp[m] > lowMidMax) lowMidMax = cleanAmp[m];
+    }
+    let highMax = 0;
+    for (let m = 79; m <= foldMax; m++) {
+      if (cleanAmp[m] > highMax) highMax = cleanAmp[m];
+    }
+    const globalCleanMax = Math.max(lowMidMax, highMax);
+    const midBandsNonTonal = Boolean(bandStats && !bandStats[1].tonal && !bandStats[2].tonal);
+    const isPureHigh = highMax >= 0.25 && (
+      lowMidMax < highMax * 0.35 ||
+      (midBandsNonTonal && lowMidMax < highMax * 0.45)
+    );
+
+    // Evaluate genuine upper-hand presence in wide two-hand voicings (B5..C8, MIDI 83..foldMax).
+    // Uses per-note Stage-3 survival and requires either:
+    //   - >= 2 non-adjacent (>= 2 st apart) surviving notes >= 0.08 with maxClean >= 0.20, OR
+    //   - >= 3 chord-spaced (>= 3 st apart) surviving notes >= 0.04 with maxClean >= 0.12 (RH triad tail)
+    let genuineUpperHand = false;
+    let upperHandGain = 1.0;
+    if (!isPureHigh && meta && globalCleanMax > 0.05 && foldMax >= 83) {
+      let maxCleanUpper = 0;
+      let nonAdjCount = 0;
+      let lastSurvMidi = -10;
+      let triadSpacedCount = 0;
+      let lastTriadMidi = -10;
+      for (let m = 83; m <= foldMax; m++) {
+        const c = cleanAmp[m];
+        const r = rawNoteAmp ? rawNoteAmp[m] : c;
+        if (c > maxCleanUpper) maxCleanUpper = c;
+        if (r > 1e-6 && c >= r * 0.55) {
+          if (c >= 0.08 && m - lastSurvMidi >= 2) {
+            nonAdjCount++;
+            lastSurvMidi = m;
+          }
+          if (c >= 0.04 && m - lastTriadMidi >= 3) {
+            triadSpacedCount++;
+            lastTriadMidi = m;
+          }
         }
-        noteEnergy[m] = Math.pow(a, p.compressExp) * regW;
-        const rawVal = a * absScale * regW;
-        const pc = m % 12;
-        if (rawVal > rawPcEnergy[pc]) rawPcEnergy[pc] = rawVal;
       }
+      const upperTonal = !bandStats || (bandStats[2] && bandStats[2].tonal) || (bandStats[3] && bandStats[3].tonal);
+      if (upperTonal && (
+        (nonAdjCount >= 2 && maxCleanUpper >= 0.20) ||
+        (triadSpacedCount >= 3 && maxCleanUpper >= 0.12)
+      )) {
+        genuineUpperHand = true;
+        upperHandGain = Math.min(2.8, Math.max(1.0, Math.pow(globalCleanMax / maxCleanUpper, 0.45)));
+      }
+    }
+
+    for (let m = MIN_MIDI; m <= foldMax; m++) {
+      const a = cleanAmp[m];
+      if (a <= p.minNoteAmp) continue;
+
+      // Pure-treble hammer/keybed thump suppression: acoustic treble strikes excite weak
+      // low/mid frame resonances (~100-330 Hz, <= E4) that must not pollute treble chroma or steal bass.
+      const thumpRatio = midBandsNonTonal ? 0.44 : 0.32;
+      if (isPureHigh && m <= 64 && a < highMax * thumpRatio && !(combFlags && combFlags[m])) {
+        continue;
+      }
+
+      let regW = 1.0;
+      let gain = 1.0;
+
+      if (isPureHigh) {
+        regW = 1.0;
+      } else if (m < 48) {
+        regW = p.bassWeight;
+      } else if (m >= 83 && genuineUpperHand) {
+        regW = 1.0;
+        gain = upperHandGain;
+      } else if (m > p.rolloffStartMidi) {
+        regW = Math.max(p.rolloffFloor, 1.0 - (m - p.rolloffStartMidi) * p.rolloffSlope);
+      }
+
+      const aEff = Math.min(1.0, a * gain);
+      noteEnergy[m] = Math.pow(aEff, p.compressExp) * regW;
+      const rawVal = aEff * absScale * regW;
+      const pc = m % 12;
+      if (rawVal > rawPcEnergy[pc]) rawPcEnergy[pc] = rawVal;
     }
 
     const pcMax = new Float32Array(12);
     const pcSum = new Float32Array(12);
-    for (let m = MIN_MIDI; m <= p.foldMaxMidi; m++) {
+    for (let m = MIN_MIDI; m <= foldMax; m++) {
       const e = noteEnergy[m];
       if (e <= 0) continue;
       const pc = m % 12;
@@ -327,21 +555,39 @@
       for (let pc = 0; pc < 12; pc++) chromaL2[pc] = chroma[pc] / l2;
     }
 
-    // Lowest genuine bass fundamental (C2..G4), with H2-confirmed acoustic bass support <= C3
-    let bassPeak = 0;
-    for (let m = MIN_MIDI; m <= 67; m++) {
-      if (noteEnergy[m] > bassPeak) bassPeak = noteEnergy[m];
+    // Two-pass full-compass lowest bass detection (A0..G4 primary, G#4..C8 pure-treble fallback)
+    let maxLowMidE = 0;
+    const lowMidHi = Math.min(67, foldMax);
+    for (let m = MIN_MIDI; m <= lowMidHi; m++) {
+      if (noteEnergy[m] > maxLowMidE) maxLowMidE = noteEnergy[m];
     }
+    let maxAllE = maxLowMidE;
+    for (let m = lowMidHi + 1; m <= foldMax; m++) {
+      if (noteEnergy[m] > maxAllE) maxAllE = noteEnergy[m];
+    }
+
     let lowestBassPc = -1;
     let lowestBassMidi = -1;
-    if (bassPeak > 0.1) {
-      for (let m = MIN_MIDI; m <= 67; m++) {
+    if (maxLowMidE >= maxAllE * 0.22 && maxLowMidE > 0.1) {
+      const bassPeak = maxLowMidE;
+      for (let m = MIN_MIDI; m <= lowMidHi; m++) {
         const threshRatio = m <= 44 ? p.lowBassThreshRatio : 0.35;
+        const directOk = noteEnergy[m] >= bassPeak * threshRatio && (m > 44 || cleanAmp[m] >= 0.08);
+        const combOk = Boolean(combFlags && combFlags[m] && noteEnergy[m] >= bassPeak * 0.18);
         const h2Confirmed = m <= 48
-          && cleanAmp[m] >= 0.035
+          && cleanAmp[m] >= 0.030
           && noteEnergy[m] >= bassPeak * 0.09
+          && (m + 12 <= foldMax)
           && noteEnergy[m + 12] >= bassPeak * 0.35;
-        if (noteEnergy[m] >= bassPeak * threshRatio || h2Confirmed) {
+        if (directOk || combOk || h2Confirmed) {
+          lowestBassPc = m % 12;
+          lowestBassMidi = m;
+          break;
+        }
+      }
+    } else if (maxAllE > 0.1) {
+      for (let m = lowMidHi + 1; m <= foldMax; m++) {
+        if (noteEnergy[m] >= maxAllE * 0.35 && cleanAmp[m] >= highMax * 0.35) {
           lowestBassPc = m % 12;
           lowestBassMidi = m;
           break;
@@ -349,13 +595,11 @@
       }
     }
 
-    // Active MIDI notes for confirmed piano keyboard highlight
+    // Full 88-key active MIDI notes for confirmed piano keyboard highlight
     const activeMidis = new Set();
-    let maxNoteE = 0;
-    for (let m = MIN_MIDI; m <= 84; m++) if (noteEnergy[m] > maxNoteE) maxNoteE = noteEnergy[m];
-    if (maxNoteE > 0.1) {
-      for (let m = MIN_MIDI; m <= 84; m++) {
-        if (noteEnergy[m] >= maxNoteE * 0.32) activeMidis.add(m);
+    if (maxAllE > 0.1) {
+      for (let m = MIN_MIDI; m <= foldMax; m++) {
+        if (noteEnergy[m] >= maxAllE * 0.32) activeMidis.add(m);
       }
     }
 
@@ -371,9 +615,9 @@
     };
   }
 
-  // Composed Stages 2 -> 3 -> 4 entry point
-  function extractChroma(freqDb, sampleRate, fftSize, a4Hz, profileId = 'default') {
-    const peaks = computeSpectralPeaks(freqDb, sampleRate, fftSize, a4Hz, profileId);
+  // Composed Stages 2 -> 3 -> 4 entry point (opts = { timeBuf } optional & backwards-compatible)
+  function extractChroma(freqDb, sampleRate, fftSize, a4Hz, profileId = 'default', opts = null) {
+    const peaks = computeSpectralPeaks(freqDb, sampleRate, fftSize, a4Hz, profileId, opts);
     if (peaks.isNoise) {
       return {
         chroma: new Float32Array(12),
@@ -390,8 +634,8 @@
       };
     }
 
-    const cleanAmp = attenuateHarmonics(peaks.noteAmp, profileId);
-    const folded = foldChromaAndBass(cleanAmp, peaks.maxDb, profileId);
+    const cleanAmp = attenuateHarmonics(peaks.noteAmp, profileId, peaks);
+    const folded = foldChromaAndBass(cleanAmp, peaks.maxDb, profileId, peaks);
     folded.meanDb = peaks.meanDb;
     folded.crestDb = peaks.crestDb;
     folded.localCrestDb = peaks.localCrestDb;
@@ -405,7 +649,7 @@
     if (!chromaRes || chromaRes.isNoise) {
       return { best: null, second: null, confidence: 0, isSingleNote: false, isNoise: true };
     }
-    const p = PIANO_PROFILES[profileId] || PIANO_PROFILES.default;
+    const p = resolveProfile(profileId);
     const { chroma, chromaL2, lowestBassPc } = chromaRes;
 
     let activeCount = 0;
@@ -688,21 +932,92 @@
       this.confirmMinConfidence = config.confirmMinConfidence ?? TIMING_DEFAULTS.CONFIRM_MIN_CONFIDENCE;
       this.sustainMinConfidence = config.sustainMinConfidence ?? TIMING_DEFAULTS.SUSTAIN_MIN_CONFIDENCE;
       this.liveGlitchGraceMs = config.liveGlitchGraceMs ?? TIMING_DEFAULTS.LIVE_GLITCH_GRACE_MS;
+      this.candidateGlitchGraceMs = config.candidateGlitchGraceMs ?? TIMING_DEFAULTS.CANDIDATE_GLITCH_GRACE_MS;
       this.reset({ clearSticky: true });
     }
 
     reset({ clearSticky = false } = {}) {
       this.candidateKey = null;
       this.candidateMs = 0;
+      this.candidateGlitchMs = 0;
+      this.altCandidateKey = null;
+      this.altCandidateMs = 0;
       this.confirmed = null;
+      this.sustainSupersetChord = null;
       this.glitchMs = 0;
       this.singleNoteMs = 0;
       if (clearSticky) this.lastRecognized = null;
     }
 
-    _trackCandidate(key, dtMs) {
-      if (this.candidateKey === key) this.candidateMs += dtMs;
-      else { this.candidateKey = key; this.candidateMs = dtMs; }
+    _clearAltCandidate() {
+      this.altCandidateKey = null;
+      this.altCandidateMs = 0;
+    }
+
+    _clearCandidate() {
+      this.candidateKey = null;
+      this.candidateMs = 0;
+      this.candidateGlitchMs = 0;
+      this._clearAltCandidate();
+    }
+
+    _isSustainTailSubsetPowerChord(chord) {
+      if (!chord || chord.typeId !== '5' || !this.sustainSupersetChord) return false;
+      const superSet = this.sustainSupersetChord.pcSet;
+      if (!superSet || superSet.size < 3) return false;
+      return chord.pitchClasses.every(pc => superSet.has(pc));
+    }
+
+    // Track accumulating candidate with brief non-incrementing glitch grace (<= candidateGlitchGraceMs)
+    // so 1-2 frame piano unison-string beating dips do not reset candidateMs while genuine transitions
+    // switch seamlessly with zero added latency via altCandidate tracking.
+    _updateCandidate(validKey, dtMs) {
+      const confirmedKey = this.confirmed ? this.confirmed.key : null;
+
+      if (validKey) {
+        if (this.candidateKey === validKey) {
+          this.candidateMs += dtMs;
+          this.candidateGlitchMs = 0;
+          this._clearAltCandidate();
+          return;
+        }
+        // If no unconfirmed candidate is active (or candidate was just the currently confirmed chord),
+        // begin tracking the new candidate immediately with zero delay.
+        if (!this.candidateKey || this.candidateKey === confirmedKey) {
+          this.candidateKey = validKey;
+          this.candidateMs = dtMs;
+          this.candidateGlitchMs = 0;
+          this._clearAltCandidate();
+          return;
+        }
+        // Hold existing unconfirmed candidate paused during a brief <= candidateGlitchGraceMs dip
+        // while tracking the alternate chord in parallel so a real switch loses 0 ms.
+        this.candidateGlitchMs += dtMs;
+        if (this.altCandidateKey === validKey) {
+          this.altCandidateMs += dtMs;
+        } else {
+          this.altCandidateKey = validKey;
+          this.altCandidateMs = dtMs;
+        }
+        if (this.candidateGlitchMs > this.candidateGlitchGraceMs) {
+          this.candidateKey = this.altCandidateKey;
+          this.candidateMs = this.altCandidateMs;
+          this.candidateGlitchMs = 0;
+          this._clearAltCandidate();
+        }
+        return;
+      }
+
+      // No valid candidate on this frame (low-conf / noise / single-note / suppressed subset tail)
+      if (!this.candidateKey || this.candidateKey === confirmedKey) {
+        this._clearCandidate();
+        return;
+      }
+      this._clearAltCandidate();
+      this.candidateGlitchMs += dtMs;
+      if (this.candidateGlitchMs > this.candidateGlitchGraceMs) {
+        this._clearCandidate();
+      }
     }
 
     _promote(key, chord, confidence, chromaRes, detection) {
@@ -712,6 +1027,16 @@
       this.confirmed = { key, chord, confidence, bassPc, bassMidi, activeMidis, detection };
       this.lastRecognized = { key, chord, confidence, bassPc, bassMidi };
       this.glitchMs = 0;
+      if (chord && chord.pitchClasses && chord.pitchClasses.length >= 3) {
+        this.sustainSupersetChord = chord;
+      } else if (
+        this.sustainSupersetChord &&
+        chord &&
+        chord.pitchClasses &&
+        chord.pitchClasses.some(pc => !this.sustainSupersetChord.pcSet.has(pc))
+      ) {
+        this.sustainSupersetChord = null;
+      }
     }
 
     _snapshot(inGlitchGrace, justConfirmed, effectiveConfirmMs) {
@@ -745,22 +1070,28 @@
       const rawKey = rawChord ? rawChord.key : null;
       const rawConf = detection ? detection.confidence : 0;
 
+      // Same-strike sustain-tail guard: after a full triad/7th confirms on this strike,
+      // prevent its faster-decaying upper 3rd from causing the remaining root+5th tail to
+      // confirm as a phantom subset power chord (e.g. G -> G5, A -> A5).
+      const suppressedSubsetPower = this._isSustainTailSubsetPowerChord(rawChord);
+      const promotableKey = (!suppressedSubsetPower && rawKey && rawConf >= this.confirmMinConfidence)
+        ? rawKey
+        : null;
+
       let justConfirmed = false;
       let inGlitchGrace = false;
 
       if (this.confirmed) {
         if (rawKey === this.confirmed.key && rawConf >= this.sustainMinConfidence) {
-          this._trackCandidate(rawKey, dtMs);
+          this.candidateKey = rawKey;
+          this.candidateMs += dtMs;
+          this.candidateGlitchMs = 0;
+          this._clearAltCandidate();
           this._promote(rawKey, rawChord, rawConf, chromaRes, detection);
         } else {
-          if (rawKey && rawConf >= this.confirmMinConfidence) {
-            this._trackCandidate(rawKey, dtMs);
-          } else {
-            this.candidateKey = null;
-            this.candidateMs = 0;
-          }
+          this._updateCandidate(promotableKey, dtMs);
           this.glitchMs += dtMs;
-          if (rawKey && rawConf >= this.confirmMinConfidence && this.candidateMs >= effectiveConfirmMs) {
+          if (promotableKey && this.candidateKey === promotableKey && this.candidateMs >= effectiveConfirmMs) {
             this._promote(rawKey, rawChord, rawConf, chromaRes, detection);
             justConfirmed = true;
           } else if (this.glitchMs > this.liveGlitchGraceMs) {
@@ -772,15 +1103,10 @@
         }
       } else {
         this.glitchMs = 0;
-        if (rawKey && rawConf >= this.confirmMinConfidence) {
-          this._trackCandidate(rawKey, dtMs);
-          if (this.candidateMs >= effectiveConfirmMs) {
-            this._promote(rawKey, rawChord, rawConf, chromaRes, detection);
-            justConfirmed = true;
-          }
-        } else {
-          this.candidateKey = null;
-          this.candidateMs = 0;
+        this._updateCandidate(promotableKey, dtMs);
+        if (promotableKey && this.candidateKey === promotableKey && this.candidateMs >= effectiveConfirmMs) {
+          this._promote(rawKey, rawChord, rawConf, chromaRes, detection);
+          justConfirmed = true;
         }
       }
 
@@ -788,13 +1114,9 @@
     }
   }
 
-  const ChordDSP = Object.assign({}, Theory, {
-    MIC_FILTER_SPEC,
-    getMicFilterStages,
+  const ChordDSP = Object.assign({}, Theory, Frontend, {
     TIMING_DEFAULTS,
     PIANO_PROFILES,
-    chooseFftSize,
-    computeWindowRms,
     computeSpectralPeaks,
     attenuateHarmonics,
     foldChromaAndBass,

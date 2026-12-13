@@ -272,11 +272,45 @@
       const confirmedPcSet = isConfirmedLive && confirmed ? confirmed.chord.pcSet : null;
       const confirmedMidis = isConfirmedLive && confirmed ? confirmed.activeMidis : null;
 
+      // Fold out-of-range extra pitch classes (e.g. wrong chord played in octave 1 or 7)
+      // into a single visible key so the virtual keyboard still gives clear red extra feedback,
+      // without disturbing exact-MIDI highlighting for notes already inside the visible range.
+      const foldedExtraMidis = new Set();
+      if (confirmedPcSet && confirmedMidis && confirmedMidis.size > 0 && this.keyElements.size > 0) {
+        let visMin = Infinity;
+        const visibleByPc = Array.from({ length: 12 }, () => []);
+        this.keyElements.forEach((_parts, m) => {
+          if (m < visMin) visMin = m;
+          visibleByPc[m % 12].push(m);
+        });
+        for (let pc = 0; pc < 12; pc++) visibleByPc[pc].sort((a, b) => a - b);
+
+        const inRangePcs = new Set();
+        const outOfRangeDirByPc = new Map(); // pc -> -1 (below) | 1 (above)
+        confirmedMidis.forEach((m) => {
+          const pc = ((m % 12) + 12) % 12;
+          if (this.keyElements.has(m)) {
+            inRangePcs.add(pc);
+          } else if (!outOfRangeDirByPc.has(pc)) {
+            outOfRangeDirByPc.set(pc, m < visMin ? -1 : 1);
+          }
+        });
+
+        outOfRangeDirByPc.forEach((dir, pc) => {
+          if (inRangePcs.has(pc)) return;
+          if (!confirmedPcSet.has(pc) || targetPcSet.has(pc)) return;
+          const candidates = visibleByPc[pc];
+          if (candidates.length === 0) return;
+          foldedExtraMidis.add(dir < 0 ? candidates[0] : candidates[candidates.length - 1]);
+        });
+      }
+
       this.keyElements.forEach((parts, midi) => {
         const pc = midi % 12;
         const isTargetKey = targetMidiSet.has(midi);
         const isHeardPc = Boolean(confirmedPcSet && confirmedPcSet.has(pc));
         const isHeardExact = Boolean(isHeardPc && confirmedMidis && confirmedMidis.has(midi));
+        const isFoldedExtra = foldedExtraMidis.has(midi);
         const isCorrectNote = targetPcSet.has(pc);
 
         if (isTargetKey && (isHeardExact || isHeardPc)) {
@@ -297,7 +331,7 @@
           parts.diamond.setAttribute('fill', 'none');
           parts.label.setAttribute('fill', parts.isBlack ? 'var(--piano-matched-b-ink)' : 'var(--piano-matched-w-ink)');
           parts.label.textContent = formatPc(pc, useFlats);
-        } else if (isHeardExact && !isCorrectNote) {
+        } else if ((isHeardExact || isFoldedExtra) && !isCorrectNote) {
           parts.g.dataset.keyState = 'extra';
           parts.rect.setAttribute('fill', parts.isBlack ? 'url(#keyGradExtraB)' : 'url(#keyGradExtraW)');
           parts.rect.setAttribute('stroke', parts.isBlack ? 'var(--piano-black-stroke)' : 'var(--warning-7)');

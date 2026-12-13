@@ -285,7 +285,10 @@
       const profile = PIANO_PROFILES[this.prefs.pianoProfile] || PIANO_PROFILES.default;
       const parts = [`${(sr / 1000).toFixed(1)} kHz`, `${this.audio.fftSize}-pt FFT`, profile.shortLabel];
       if (this.mode === 'mic' && this.running) {
-        parts.push('52–3kHz BP', this.prefs.rawAudio ? 'Raw mic' : 'Browser DSP');
+        const bpLabel = typeof DSP.formatMicFilterLabel === 'function'
+          ? DSP.formatMicFilterLabel(sr)
+          : `${DSP.MIC_FILTER_SPEC.highpassHz}–${(Math.min(DSP.MIC_FILTER_SPEC.lowpassHz, Math.floor(sr * DSP.MIC_FILTER_SPEC.lowpassNyquistRatio)) / 1000).toFixed(1)}kHz BP`;
+        parts.push(bpLabel, this.prefs.rawAudio ? 'Raw mic' : 'Browser DSP');
       }
       if (this.audio.hasWakeLock) parts.push('Awake');
       this.el.audioTelemetryReadout.textContent = parts.join(' · ');
@@ -512,6 +515,7 @@
         const snap = this.session.processFrame(
           {
             freqBuf: audioFrame.freqBuf,
+            timeBuf: audioFrame.timeBuf,
             rms: audioFrame.rms,
             sampleRate: audioFrame.sampleRate,
             fftSize: audioFrame.fftSize,

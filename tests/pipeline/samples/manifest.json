@@ -56,6 +56,55 @@
       "durationSec": 5.4,
       "rms": 0.108238,
       "sha256": "94d6fb3c2acdbb290a1ade1fe3217916a891234cd9b0f80e1d08de00e48a6976"
+    },
+    {
+      "file": "09_yamaha_c5_low_a0_major.wav",
+      "description": "Yamaha C5 (Salamander v12) bottom-of-piano A major [A0,E1,A1,C#2] (27.5-69.3 Hz)",
+      "durationSec": 1.8,
+      "rms": 0.155364,
+      "sha256": "88e8b0a51b540d55a7eb49372d8a2ed08a1904b4a98f0e53262a1e4ac7924730"
+    },
+    {
+      "file": "10_steinway_low_c1_phonemic_hp85.wav",
+      "description": "Steinway Model B (UIowa MIS native) low C major [C1,G1,E2] + 85 Hz 2nd-order phone mic HPF (missing-fundamental sub-bass)",
+      "durationSec": 1.8,
+      "rms": 0.13513,
+      "sha256": "2b466bfabdf1e50066ba591beba75189c6c5b2fa2a790bdc284dfbd9297dae4a"
+    },
+    {
+      "file": "11_steinway_high_c6_triad.wav",
+      "description": "Steinway Model B (UIowa MIS native) high C major [C6,E6,G6] (1047-1568 Hz, hammer-thump resistance)",
+      "durationSec": 1.8,
+      "rms": 0.05789,
+      "sha256": "713c969d7a38dd287c41eab91e329dab50aaa3283b9a74f71bec4966f9646d55"
+    },
+    {
+      "file": "12_steinway_high_f7_c8_triad.wav",
+      "description": "Steinway Model B (UIowa MIS ff pitch-verified) top-of-piano F major [F7,A7,C8] (2794-4186 Hz, +45c Railsback stretch & 180ms decay)",
+      "durationSec": 1.8,
+      "rms": 0.0441,
+      "sha256": "332a102b29b8d274da42f3be2337a083bc4e061c07d4ec65573ee6c68457127b"
+    },
+    {
+      "file": "13_yamaha_c5_wide_5oct_g.wav",
+      "description": "Yamaha C5 (Salamander v12) 5-octave wide G major: LH [G1,D2] + RH [B5,D6,G6] (wide-voicing + sustain-tail subset guard)",
+      "durationSec": 1.8,
+      "rms": 0.146507,
+      "sha256": "cb0ea28f05aa6235b93d411e973163d7a1b6f0ccb7ef6ea025e6648bee326d25"
+    },
+    {
+      "file": "14_steinway_wide_slash_g_b1.wav",
+      "description": "Steinway Model B (UIowa MIS native) sub-C2 slash G/B: LH [B1] (61.7 Hz) + RH [G4,B4,D5]",
+      "durationSec": 1.8,
+      "rms": 0.106936,
+      "sha256": "e60a0113e772fcfb33c69f55480133cc98bac88b79cf68164f4e43025e97f43a"
+    },
+    {
+      "file": "15_steinway_single_c1_adversarial.wav",
+      "description": "Steinway Model B (UIowa MIS native) isolated single note C1 (32.7 Hz, sub-C2 overtone single-note rejection)",
+      "durationSec": 1.8,
+      "rms": 0.179461,
+      "sha256": "6164d07befe0477b924235624f326988a1fcd9e001b6e6a54a0746a9accf64b5"
     }
   ],
   "sources": [
@@ -226,6 +275,139 @@
       "url": "https://raw.githubusercontent.com/sfzinstruments/SalamanderGrandPiano/master/Samples/harmLF%233.flac",
       "sha256": "999d6eee587854f78a18d8b4ec8c085c9e8c5f7acb079639206ae9994c2e94c7",
       "license": "CC-BY 3.0 (Alexander Holm)"
+    },
+    {
+      "collection": "Salamander Grand Piano v3 (Yamaha C5 Concert Grand, 48 kHz 24-bit)",
+      "label": "A0v12.flac",
+      "url": "https://raw.githubusercontent.com/sfzinstruments/SalamanderGrandPiano/master/Samples/A0v12.flac",
+      "sha256": "25c3100c01a3ebfec668f020a8a2210f5eaf8e0a07ff7c06f5dda58931082274",
+      "license": "CC-BY 3.0 (Alexander Holm)"
+    },
+    {
+      "collection": "Salamander Grand Piano v3 (Yamaha C5 Concert Grand, 48 kHz 24-bit)",
+      "label": "D#1v12.flac",
+      "url": "https://raw.githubusercontent.com/sfzinstruments/SalamanderGrandPiano/master/Samples/D%231v12.flac",
+      "sha256": "e241dd62bea0ac9e1cf5eedb894b514ef07ff1f64d67e4a8b1771b11a99f55de",
+      "license": "CC-BY 3.0 (Alexander Holm)"
+    },
+    {
+      "collection": "Salamander Grand Piano v3 (Yamaha C5 Concert Grand, 48 kHz 24-bit)",
+      "label": "A1v12.flac",
+      "url": "https://raw.githubusercontent.com/sfzinstruments/SalamanderGrandPiano/master/Samples/A1v12.flac",
+      "sha256": "eebd4b102ae1101870b50aec8fbef972f695c796e468398d958f82930a9fa539",
+      "license": "CC-BY 3.0 (Alexander Holm)"
+    },
+    {
+      "collection": "University of Iowa MIS Piano (Steinway & Sons Model B, 44.1 kHz 16-bit)",
+      "label": "Piano.mf.C1.aiff",
+      "url": "https://theremin.music.uiowa.edu/sound%20files/MIS/Piano_Other/piano/Piano.mf.C1.aiff",
+      "sha256": "e30425350189828df0b989eb60e0624535efbb6ab353400f8f67992ff8f7f433",
+      "license": "Public Domain / Unrestricted (L. Fritts, UIowa EMS)"
+    },
+    {
+      "collection": "University of Iowa MIS Piano (Steinway & Sons Model B, 44.1 kHz 16-bit)",
+      "label": "Piano.mf.G1.aiff",
+      "url": "https://theremin.music.uiowa.edu/sound%20files/MIS/Piano_Other/piano/Piano.mf.G1.aiff",
+      "sha256": "e796e52a0bf278751cc109bb0bbe24dd1e11fb12be326d4008d9b43d7b95e6c9",
+      "license": "Public Domain / Unrestricted (L. Fritts, UIowa EMS)"
+    },
+    {
+      "collection": "University of Iowa MIS Piano (Steinway & Sons Model B, 44.1 kHz 16-bit)",
+      "label": "Piano.mf.E2.aiff",
+      "url": "https://theremin.music.uiowa.edu/sound%20files/MIS/Piano_Other/piano/Piano.mf.E2.aiff",
+      "sha256": "303393356166e70ffa5627efdf4f89b3c0cbf4d43e7a8e82d98223b7bae6ea18",
+      "license": "Public Domain / Unrestricted (L. Fritts, UIowa EMS)"
+    },
+    {
+      "collection": "University of Iowa MIS Piano (Steinway & Sons Model B, 44.1 kHz 16-bit)",
+      "label": "Piano.mf.C6.aiff",
+      "url": "https://theremin.music.uiowa.edu/sound%20files/MIS/Piano_Other/piano/Piano.mf.C6.aiff",
+      "sha256": "897480810c72f06e4fc89cfe555925a344a7413230bd374d374a1796ae88acee",
+      "license": "Public Domain / Unrestricted (L. Fritts, UIowa EMS)"
+    },
+    {
+      "collection": "University of Iowa MIS Piano (Steinway & Sons Model B, 44.1 kHz 16-bit)",
+      "label": "Piano.mf.G6.aiff",
+      "url": "https://theremin.music.uiowa.edu/sound%20files/MIS/Piano_Other/piano/Piano.mf.G6.aiff",
+      "sha256": "4ba2516bd67b315b8bbfa4c4e88aff14f1c492bcd24144c26b00843c19f1f8df",
+      "license": "Public Domain / Unrestricted (L. Fritts, UIowa EMS)"
+    },
+    {
+      "collection": "University of Iowa MIS Piano (Steinway & Sons Model B, 44.1 kHz 16-bit)",
+      "label": "Piano.ff.F7.aiff",
+      "url": "https://theremin.music.uiowa.edu/sound%20files/MIS/Piano_Other/piano/Piano.ff.F7.aiff",
+      "sha256": "8571c14ef2e98c8167ba3ea69ef96690b9187f74c331e1ae5dec5506e07d8284",
+      "license": "Public Domain / Unrestricted (L. Fritts, UIowa EMS)"
+    },
+    {
+      "collection": "University of Iowa MIS Piano (Steinway & Sons Model B, 44.1 kHz 16-bit)",
+      "label": "Piano.ff.A7.aiff",
+      "url": "https://theremin.music.uiowa.edu/sound%20files/MIS/Piano_Other/piano/Piano.ff.A7.aiff",
+      "sha256": "83291a6b0a161d0497efb1c7f58107f13622e68821f6d2d2d849d73fc8f76aa3",
+      "license": "Public Domain / Unrestricted (L. Fritts, UIowa EMS)"
+    },
+    {
+      "collection": "University of Iowa MIS Piano (Steinway & Sons Model B, 44.1 kHz 16-bit)",
+      "label": "Piano.ff.C8.aiff",
+      "url": "https://theremin.music.uiowa.edu/sound%20files/MIS/Piano_Other/piano/Piano.ff.C8.aiff",
+      "sha256": "1aef3a8d865749e0ef258628fc8881477bab970b0ee2f1aa3e37177a5a22ec75",
+      "license": "Public Domain / Unrestricted (L. Fritts, UIowa EMS)"
+    },
+    {
+      "collection": "Salamander Grand Piano v3 (Yamaha C5 Concert Grand, 48 kHz 24-bit)",
+      "label": "F#1v12.flac",
+      "url": "https://raw.githubusercontent.com/sfzinstruments/SalamanderGrandPiano/master/Samples/F%231v12.flac",
+      "sha256": "fe903a04b296bd7f38fafd39774aaa1698f6acfbeee627b5aa52baaad571bd54",
+      "license": "CC-BY 3.0 (Alexander Holm)"
+    },
+    {
+      "collection": "Salamander Grand Piano v3 (Yamaha C5 Concert Grand, 48 kHz 24-bit)",
+      "label": "D#2v12.flac",
+      "url": "https://raw.githubusercontent.com/sfzinstruments/SalamanderGrandPiano/master/Samples/D%232v12.flac",
+      "sha256": "5bef947e86d4577bf7d0c8ee88f8561d8da8450922daea9d1ccfc2e103a7c412",
+      "license": "CC-BY 3.0 (Alexander Holm)"
+    },
+    {
+      "collection": "Salamander Grand Piano v3 (Yamaha C5 Concert Grand, 48 kHz 24-bit)",
+      "label": "C6v12.flac",
+      "url": "https://raw.githubusercontent.com/sfzinstruments/SalamanderGrandPiano/master/Samples/C6v12.flac",
+      "sha256": "a3bd4d493607a6683ecd0c9d638febf643f94130042828e77253dda60d5d3761",
+      "license": "CC-BY 3.0 (Alexander Holm)"
+    },
+    {
+      "collection": "Salamander Grand Piano v3 (Yamaha C5 Concert Grand, 48 kHz 24-bit)",
+      "label": "D#6v12.flac",
+      "url": "https://raw.githubusercontent.com/sfzinstruments/SalamanderGrandPiano/master/Samples/D%236v12.flac",
+      "sha256": "d4e2b79976564ea6de12fa0d67fdc2f3fd408c34eca0b7e5261fd03762218efc",
+      "license": "CC-BY 3.0 (Alexander Holm)"
+    },
+    {
+      "collection": "Salamander Grand Piano v3 (Yamaha C5 Concert Grand, 48 kHz 24-bit)",
+      "label": "F#6v12.flac",
+      "url": "https://raw.githubusercontent.com/sfzinstruments/SalamanderGrandPiano/master/Samples/F%236v12.flac",
+      "sha256": "cde3a16c0edacc9e3fa7adcb0c47ab23b4053df316f8f0a9e952413c8807cba0",
+      "license": "CC-BY 3.0 (Alexander Holm)"
+    },
+    {
+      "collection": "University of Iowa MIS Piano (Steinway & Sons Model B, 44.1 kHz 16-bit)",
+      "label": "Piano.mf.B1.aiff",
+      "url": "https://theremin.music.uiowa.edu/sound%20files/MIS/Piano_Other/piano/Piano.mf.B1.aiff",
+      "sha256": "0cf73af35d8a96efe579ecdeba1ab4ef5acc1e0eeb9f5a0733d72b7178051fee",
+      "license": "Public Domain / Unrestricted (L. Fritts, UIowa EMS)"
+    },
+    {
+      "collection": "University of Iowa MIS Piano (Steinway & Sons Model B, 44.1 kHz 16-bit)",
+      "label": "Piano.mf.B4.aiff",
+      "url": "https://theremin.music.uiowa.edu/sound%20files/MIS/Piano_Other/piano/Piano.mf.B4.aiff",
+      "sha256": "9607371977074f8c2f926d3cf6bd4ad5f5d02ae988fcb1d2f308d15967ced2ca",
+      "license": "Public Domain / Unrestricted (L. Fritts, UIowa EMS)"
+    },
+    {
+      "collection": "University of Iowa MIS Piano (Steinway & Sons Model B, 44.1 kHz 16-bit)",
+      "label": "Piano.mf.D5.aiff",
+      "url": "https://theremin.music.uiowa.edu/sound%20files/MIS/Piano_Other/piano/Piano.mf.D5.aiff",
+      "sha256": "8ae26cd843c218e456bd51a4d4494b833e460d2409e36b4e8ed2e72001697bce",
+      "license": "Public Domain / Unrestricted (L. Fritts, UIowa EMS)"
     }
   ]
 }

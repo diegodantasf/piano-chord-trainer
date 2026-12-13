@@ -18,6 +18,11 @@ describe('Pipeline Stage 5: Chord Template Scoring & Target Matching', () => {
         if (sc.isNoise) {
           assert.equal(det.best, null, `[${sc.id}/${profileId}] noise best chord must be null`);
           assert.equal(det.isNoise, true, `[${sc.id}/${profileId}] noise flag must be true`);
+        } else if (sc.isSingleNoteControl) {
+          assert.ok(
+            det.isSingleNote || det.confidence < 0.50,
+            `[${sc.id}/${profileId}] isolated single note must NOT score above confirm confidence 0.50 (best=${top3[0]?.name}, conf=${det.confidence.toFixed(3)})`
+          );
         } else if (sc.expectedChord) {
           assert.equal(top3[0]?.name, sc.expectedChord, `[${sc.id}/${profileId}] top-1 chord`);
           assert.ok(det.confidence >= 0.60, `[${sc.id}/${profileId}] confidence >= 0.60 (got ${det.confidence.toFixed(3)})`);

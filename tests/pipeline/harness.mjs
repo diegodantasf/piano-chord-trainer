@@ -36,11 +36,15 @@ export function loadProductionModules() {
   if (_prodModules) return _prodModules;
   const require = createRequire(import.meta.url);
   const theoryPath = path.join(SRC_DIR, 'theory.js');
+  const frontendPath = path.join(SRC_DIR, 'dsp-frontend.js');
   const dspPath = path.join(SRC_DIR, 'dsp.js');
   const sessionPath = path.join(SRC_DIR, 'session.js');
 
   const ChordTheory = require(theoryPath);
   globalThis.ChordTheory = ChordTheory;
+
+  const ChordDSPFrontend = require(frontendPath);
+  globalThis.ChordDSPFrontend = ChordDSPFrontend;
 
   const ChordDSP = require(dspPath);
   globalThis.ChordDSP = ChordDSP;
@@ -61,7 +65,7 @@ export function loadProductionModules() {
     );
   }
 
-  _prodModules = { ChordTheory, ChordDSP, PracticeSession };
+  _prodModules = { ChordTheory, ChordDSPFrontend, ChordDSP, PracticeSession };
   return _prodModules;
 }
 
@@ -412,7 +416,7 @@ export function roundNum(val, digits = 3) {
 
 export function extractTopNoteAmps(arr, limit = 12) {
   const list = [];
-  for (let m = 36; m < arr.length; m++) {
+  for (let m = 21; m < arr.length; m++) {
     if (arr[m] > 0.005) {
       list.push({ midi: m, note: midiToName(m), amp: roundNum(arr[m], 4) });
     }
@@ -444,7 +448,7 @@ export const SNAPSHOT_CASES = [
       { label: 'E4_330Hz', hz: 329.6, tolHz: 5, kind: 'pass_mid' },
       { label: 'G4_392Hz', hz: 392.0, tolHz: 5, kind: 'pass_mid' },
       { label: 'E4_H3_988Hz', hz: 987.8, tolHz: 8, kind: 'pass_mid' },
-      { label: 'hiss_5500Hz', hz: 5500, tolHz: 20, kind: 'stop_high' },
+      { label: 'hiss_5500Hz', hz: 5500, tolHz: 20, kind: 'stop_high_5500' },
     ],
   },
   {
@@ -503,8 +507,8 @@ export const SNAPSHOT_CASES = [
       { label: 'C4_262Hz', hz: 261.6, tolHz: 5, kind: 'pass_mid' },
       { label: 'G4_392Hz', hz: 392.0, tolHz: 5, kind: 'pass_mid' },
       { label: 'E6_1319Hz', hz: 1318.5, tolHz: 8, kind: 'pass_high' },
-      { label: 'hiss_5000Hz', hz: 5000, tolHz: 20, kind: 'stop_high' },
-      { label: 'hiss_6800Hz', hz: 6800, tolHz: 20, kind: 'stop_high' },
+      { label: 'hiss_5000Hz', hz: 5000, tolHz: 20, kind: 'stop_high_5000' },
+      { label: 'hiss_6800Hz', hz: 6800, tolHz: 20, kind: 'stop_high_6800' },
     ],
   },
   {
@@ -516,7 +520,7 @@ export const SNAPSHOT_CASES = [
     isNoise: true,
     probes: [
       { label: 'hvac_32Hz', hz: 32, tolHz: 4, kind: 'stop_low' },
-      { label: 'hiss_5500Hz', hz: 5500, tolHz: 20, kind: 'stop_high' },
+      { label: 'hiss_5500Hz', hz: 5500, tolHz: 20, kind: 'stop_high_5500' },
     ],
   },
   {
@@ -527,6 +531,132 @@ export const SNAPSHOT_CASES = [
     expectedTarget: null,
     isNoise: true,
     probes: [],
+  },
+  {
+    id: 'yamaha_c5_low_a0_major',
+    file: '09_yamaha_c5_low_a0_major.wav',
+    windowEndSec: 0.50,
+    expectedChord: 'A',
+    expectedTarget: 'A',
+    expectedBassPc: 9,
+    expectedBassMidi: 21,
+    expectedChordPcs: [9, 1, 4],
+    isNoise: false,
+    coreMidis: [21, 28, 33, 37],
+    probes: [
+      { label: 'E2_82Hz', hz: 82.4, tolHz: 4, kind: 'pass_mid' },
+      { label: 'A2_110Hz', hz: 110.0, tolHz: 5, kind: 'pass_mid' },
+      { label: 'Cs3_139Hz', hz: 138.6, tolHz: 5, kind: 'pass_mid' },
+    ],
+  },
+  {
+    id: 'steinway_low_c1_phonemic_hp85',
+    file: '10_steinway_low_c1_phonemic_hp85.wav',
+    windowEndSec: 0.50,
+    expectedChord: 'C',
+    expectedTarget: 'C',
+    expectedBassPc: 0,
+    expectedBassMidi: 24,
+    expectedChordPcs: [0, 4, 7],
+    isNoise: false,
+    coreMidis: [24, 31, 40],
+    maxNonChord: 0.36,
+    minSepRatio: 1.8,
+    probes: [
+      { label: 'E2_82Hz', hz: 82.4, tolHz: 4, kind: 'pass_mid' },
+      { label: 'G2_98Hz', hz: 98.0, tolHz: 4, kind: 'pass_mid' },
+    ],
+  },
+  {
+    id: 'steinway_high_c6_triad',
+    file: '11_steinway_high_c6_triad.wav',
+    windowEndSec: 0.40,
+    expectedChord: 'C',
+    expectedTarget: 'C',
+    expectedBassPc: 0,
+    expectedBassMidi: 84,
+    expectedChordPcs: [0, 4, 7],
+    isNoise: false,
+    coreMidis: [84, 88, 91],
+    probes: [
+      { label: 'C6_1052Hz', hz: 1052.0, tolHz: 12, kind: 'pass_high' },
+      { label: 'E6_1326Hz', hz: 1326.0, tolHz: 12, kind: 'pass_high' },
+      { label: 'G6_1580Hz', hz: 1580.0, tolHz: 14, kind: 'pass_high' },
+    ],
+  },
+  {
+    id: 'steinway_high_f7_c8_triad',
+    file: '12_steinway_high_f7_c8_triad.wav',
+    windowEndSec: 0.34,
+    expectedChord: 'F',
+    expectedTarget: 'F',
+    expectedBassPc: 5,
+    expectedBassMidi: 101,
+    expectedChordPcs: [5, 9, 0],
+    isNoise: false,
+    coreMidis: [101, 105, 108],
+    maxNonChord: 0.48,
+    minSepRatio: 1.45,
+    probes: [
+      { label: 'F7_2822Hz', hz: 2822.0, tolHz: 25, kind: 'pass_high' },
+      { label: 'A7_3615Hz', hz: 3615.0, tolHz: 30, kind: 'pass_high' },
+      { label: 'C8_4296Hz', hz: 4296.0, tolHz: 35, kind: 'pass_c8' },
+    ],
+  },
+  {
+    id: 'yamaha_c5_wide_5oct_g',
+    file: '13_yamaha_c5_wide_5oct_g.wav',
+    windowEndSec: 0.42,
+    expectedChord: 'G',
+    expectedTarget: 'G',
+    expectedBassPc: 7,
+    expectedBassMidi: 31,
+    expectedChordPcs: [7, 11, 2],
+    isNoise: false,
+    coreMidis: [31, 38, 83, 86, 91],
+    maxNonChord: 0.34,
+    probes: [
+      { label: 'D2_73Hz', hz: 73.4, tolHz: 4, kind: 'pass_low' },
+      { label: 'B5_988Hz', hz: 987.8, tolHz: 10, kind: 'pass_mid' },
+      { label: 'D6_1175Hz', hz: 1174.7, tolHz: 12, kind: 'pass_high' },
+      { label: 'G6_1568Hz', hz: 1568.0, tolHz: 18, kind: 'pass_high' },
+    ],
+  },
+  {
+    id: 'steinway_wide_slash_g_b1',
+    file: '14_steinway_wide_slash_g_b1.wav',
+    windowEndSec: 0.50,
+    expectedChord: 'G',
+    expectedTarget: 'G/B',
+    expectedBassPc: 11,
+    expectedBassMidi: 35,
+    expectedChordPcs: [7, 11, 2],
+    isNoise: false,
+    coreMidis: [35, 67, 71, 74],
+    probes: [
+      { label: 'B1_62Hz', hz: 61.7, tolHz: 4, kind: 'pass_low' },
+      { label: 'G4_392Hz', hz: 392.0, tolHz: 6, kind: 'pass_mid' },
+      { label: 'B4_494Hz', hz: 493.9, tolHz: 6, kind: 'pass_mid' },
+      { label: 'D5_587Hz', hz: 587.3, tolHz: 8, kind: 'pass_mid' },
+    ],
+  },
+  {
+    id: 'steinway_single_c1_adversarial',
+    file: '15_steinway_single_c1_adversarial.wav',
+    windowEndSec: 0.50,
+    expectedChord: null,
+    expectedTarget: null,
+    isSingleNoteControl: true,
+    expectedBassPc: 0,
+    expectedBassMidi: 24,
+    expectedChordPcs: [0],
+    isNoise: false,
+    coreMidis: [24],
+    minCoreStrong: 1,
+    probes: [
+      { label: 'C1_H2_65Hz', hz: 65.4, tolHz: 4, kind: 'pass_low' },
+      { label: 'C1_H3_98Hz', hz: 98.0, tolHz: 4, kind: 'pass_mid' },
+    ],
   },
 ];
 
@@ -654,9 +784,9 @@ export function evaluateStage0() {
     const rawDb = magToDb(rawMag);
 
     const bands = {
-      sub52Hz: roundNum(bandEnergyDb(rawMag, clip.sampleRate, FFT_SIZE, 15, 52), 2),
-      pass52to3000Hz: roundNum(bandEnergyDb(rawMag, clip.sampleRate, FFT_SIZE, 52, 3000), 2),
-      above3000Hz: roundNum(bandEnergyDb(rawMag, clip.sampleRate, FFT_SIZE, 3000, 12000), 2),
+      sub48Hz: roundNum(bandEnergyDb(rawMag, clip.sampleRate, FFT_SIZE, 15, 48), 2),
+      pass48to4500Hz: roundNum(bandEnergyDb(rawMag, clip.sampleRate, FFT_SIZE, 48, 4500), 2),
+      above4500Hz: roundNum(bandEnergyDb(rawMag, clip.sampleRate, FFT_SIZE, 4500, 12000), 2),
     };
     const probesDb = {};
     for (const pr of sc.probes) {
@@ -691,16 +821,24 @@ export function evaluateStage1() {
 
   const { stages: refStages, hpHz, lpHz } = buildMicFilterStages(micSpec, 48000, ChordDSP.getMicFilterStages);
   const transferResponseDb = {};
-  for (const f of [20, 30, 40, 52, 65.4, 87.3, 261.6, 440, 1318.5, 2600, 3000, 4500, 5500, 8000]) {
+  for (const f of [20, 25, 30, 38, 40, 48, 55, 65.4, 87.3, 261.6, 440, 1318.5, 2600, 3000, 4186, 4500, 5500, 6000, 6800, 8000]) {
     transferResponseDb[`${f}Hz`] = roundNum(evalCascadeMagDb(refStages, f, 48000), 2);
   }
 
+  const filterSpecSummary = {
+    highpassHz: hpHz,
+    lowpassHz: lpHz,
+    stageCount: refStages.length,
+  };
+  if (Array.isArray(micSpec.highpassQDb) && Array.isArray(micSpec.lowpassQDb)) {
+    filterSpecSummary.highpassQDb = micSpec.highpassQDb.map(q => roundNum(q, 5));
+    filterSpecSummary.lowpassQDb = micSpec.lowpassQDb.map(q => roundNum(q, 5));
+  } else if (Array.isArray(micSpec.butterworthQDb)) {
+    filterSpecSummary.butterworthQDb = micSpec.butterworthQDb.map(q => roundNum(q, 5));
+  }
+
   const data = {
-    filterSpec: {
-      highpassHz: hpHz,
-      lowpassHz: lpHz,
-      butterworthQDb: micSpec.butterworthQDb.map(q => roundNum(q, 5)),
-    },
+    filterSpec: filterSpecSummary,
     transferResponseDb,
     clips: {},
   };
@@ -715,16 +853,22 @@ export function evaluateStage1() {
     const filtRms = computeRms(clip.filtered, winStart, endIdx);
     const filtMag = computeBlackmanFftMag(clip.filtered, endIdx, FFT_SIZE);
     const filtDb = magToDb(filtMag);
+    const filtTimeBuf = new Float32Array(FFT_SIZE);
+    const tStart = endIdx - FFT_SIZE;
+    for (let i = 0; i < FFT_SIZE; i++) {
+      const idx = tStart + i;
+      filtTimeBuf[i] = idx >= 0 && idx < clip.filtered.length ? clip.filtered[idx] : 0;
+    }
 
     const bandsAfter = {
-      sub52Hz: roundNum(bandEnergyDb(filtMag, clip.sampleRate, FFT_SIZE, 15, 52), 2),
-      pass52to3000Hz: roundNum(bandEnergyDb(filtMag, clip.sampleRate, FFT_SIZE, 52, 3000), 2),
-      above3000Hz: roundNum(bandEnergyDb(filtMag, clip.sampleRate, FFT_SIZE, 3000, 12000), 2),
+      sub48Hz: roundNum(bandEnergyDb(filtMag, clip.sampleRate, FFT_SIZE, 15, 48), 2),
+      pass48to4500Hz: roundNum(bandEnergyDb(filtMag, clip.sampleRate, FFT_SIZE, 48, 4500), 2),
+      above4500Hz: roundNum(bandEnergyDb(filtMag, clip.sampleRate, FFT_SIZE, 4500, 12000), 2),
     };
     const bandDeltaDb = {
-      sub52Hz: roundNum(bandsAfter.sub52Hz - raw.bands.sub52Hz, 2),
-      pass52to3000Hz: roundNum(bandsAfter.pass52to3000Hz - raw.bands.pass52to3000Hz, 2),
-      above3000Hz: roundNum(bandsAfter.above3000Hz - raw.bands.above3000Hz, 2),
+      sub48Hz: roundNum(bandsAfter.sub48Hz - raw.bands.sub48Hz, 2),
+      pass48to4500Hz: roundNum(bandsAfter.pass48to4500Hz - raw.bands.pass48to4500Hz, 2),
+      above4500Hz: roundNum(bandsAfter.above4500Hz - raw.bands.above4500Hz, 2),
     };
     const probeDeltasDb = {};
     for (const pr of sc.probes) {
@@ -747,7 +891,7 @@ export function evaluateStage1() {
       probeDeltasDb,
       topPeaksAfter,
     };
-    filteredByClip[sc.id] = { filtRms, filtMag, filtDb, sampleRate: clip.sampleRate, bandDeltaDb, probeDeltasDb };
+    filteredByClip[sc.id] = { filtRms, filtMag, filtDb, filtTimeBuf, sampleRate: clip.sampleRate, bandDeltaDb, probeDeltasDb };
   }
 
   _stageEvalCache.stage1 = { data, filteredByClip, transferResponseDb };
@@ -768,7 +912,7 @@ export function evaluateStage2() {
     peaksByClip[sc.id] = {};
 
     for (const profileId of PROFILES) {
-      const res = ChordDSP.computeSpectralPeaks(s1.filtDb, s1.sampleRate, FFT_SIZE, A4_HZ, profileId);
+      const res = ChordDSP.computeSpectralPeaks(s1.filtDb, s1.sampleRate, FFT_SIZE, A4_HZ, profileId, { timeBuf: s1.filtTimeBuf });
       peaksByClip[sc.id][profileId] = res;
 
       const entry = {
@@ -813,7 +957,7 @@ export function evaluateStage3() {
 
     for (const profileId of PROFILES) {
       const s2 = peaksByClip[sc.id][profileId];
-      const cleanAmp = ChordDSP.attenuateHarmonics(s2.noteAmp, profileId);
+      const cleanAmp = ChordDSP.attenuateHarmonics(s2.noteAmp, profileId, s2);
       cleanByClip[sc.id][profileId] = cleanAmp;
 
       const entry = {
@@ -877,7 +1021,7 @@ export function evaluateStage4() {
     for (const profileId of PROFILES) {
       const s2 = peaksByClip[sc.id][profileId];
       const cleanAmp = cleanByClip[sc.id][profileId];
-      const folded = ChordDSP.foldChromaAndBass(cleanAmp, s2.maxDb, profileId);
+      const folded = ChordDSP.foldChromaAndBass(cleanAmp, s2.maxDb, profileId, s2);
       foldedByClip[sc.id][profileId] = folded;
 
       const chromaMap = {};
@@ -949,7 +1093,7 @@ export function evaluateStage5() {
       let chromaRes;
       if (sc.isNoise) {
         const s1 = filteredByClip[sc.id];
-        chromaRes = ChordDSP.extractChroma(s1.filtDb, s1.sampleRate, FFT_SIZE, A4_HZ, profileId);
+        chromaRes = ChordDSP.extractChroma(s1.filtDb, s1.sampleRate, FFT_SIZE, A4_HZ, profileId, { timeBuf: s1.filtTimeBuf });
       } else {
         chromaRes = foldedByClip[sc.id][profileId];
       }
@@ -1005,6 +1149,7 @@ export function simulateTimeline(filename, { profileId, playStyle = 'block', tar
     const snap = session.processFrame(
       {
         freqBuf: freqDb,
+        timeBuf,
         rms,
         sampleRate: clip.sampleRate,
         fftSize: FFT_SIZE,
@@ -1081,6 +1226,7 @@ export function evaluateStage6() {
       confirmMinConfidence: timing.CONFIRM_MIN_CONFIDENCE,
       sustainMinConfidence: timing.SUSTAIN_MIN_CONFIDENCE,
       liveGlitchGraceMs: timing.LIVE_GLITCH_GRACE_MS,
+      candidateGlitchGraceMs: timing.CANDIDATE_GLITCH_GRACE_MS ?? 0,
       blockWindowMs: BLOCK_WINDOW_MS,
     },
     scenarios: {
@@ -1088,6 +1234,8 @@ export function evaluateStage6() {
       pure_room_noise: {},
       arpeggio_block_vs_broken: {},
       yamaha_c5_progression: {},
+      full_range_88key_chords: {},
+      single_c1_overtone_reject: {},
     },
   };
   const details = {
@@ -1095,6 +1243,8 @@ export function evaluateStage6() {
     pure_room_noise: {},
     arpeggio_block_vs_broken: {},
     yamaha_c5_progression: {},
+    full_range_88key_chords: {},
+    single_c1_overtone_reject: {},
   };
 
   // Scenario A: Temporal Blip + Room Noise + Stray Single Note + Sticky Hysteresis
@@ -1227,6 +1377,67 @@ export function evaluateStage6() {
       sessionMisplays: sim.session.wrongChordEvents,
     };
     details.yamaha_c5_progression[profileId] = { sim, seqNames, expected, ghostChords, advances };
+  }
+
+  // Scenario E: Full-88-Key Real-Piano Chords (A0 bass, HP85 sub-bass, C6, F7-C8, 5-oct G, G/B1)
+  const FULL_RANGE_STAGE6_CLIPS = [
+    { id: 'low_a0_major', file: '09_yamaha_c5_low_a0_major.wav', expectedChord: 'A', targetSeq: 'A', attackMs: 150 },
+    { id: 'low_c1_phonemic_hp85', file: '10_steinway_low_c1_phonemic_hp85.wav', expectedChord: 'C', targetSeq: 'C', attackMs: 150 },
+    { id: 'high_c6_triad', file: '11_steinway_high_c6_triad.wav', expectedChord: 'C', targetSeq: 'C', attackMs: 150 },
+    { id: 'high_f7_c8_triad', file: '12_steinway_high_f7_c8_triad.wav', expectedChord: 'F', targetSeq: 'F', attackMs: 150 },
+    { id: 'wide_5oct_g', file: '13_yamaha_c5_wide_5oct_g.wav', expectedChord: 'G', targetSeq: 'G', attackMs: 150 },
+    { id: 'wide_slash_g_b1', file: '14_steinway_wide_slash_g_b1.wav', expectedChord: 'G', targetSeq: 'G/B', attackMs: 150 },
+  ];
+  for (const clipSpec of FULL_RANGE_STAGE6_CLIPS) {
+    data.scenarios.full_range_88key_chords[clipSpec.id] = {};
+    details.full_range_88key_chords[clipSpec.id] = {};
+    for (const profileId of PROFILES) {
+      const sim = simulateTimeline(clipSpec.file, {
+        profileId,
+        playStyle: 'block',
+        targetSeq: clipSpec.targetSeq,
+      });
+      const firstMatch = sim.confirmedEvents.find(e => e.chord === clipSpec.expectedChord);
+      const confirmLatencyMs = firstMatch ? roundNum(firstMatch.timeMs - clipSpec.attackMs, 1) : -1;
+      const unexpectedChords = sim.confirmedEvents.filter(e => e.chord !== clipSpec.expectedChord).map(e => e.chord);
+
+      data.scenarios.full_range_88key_chords[clipSpec.id][profileId] = {
+        expectedChord: clipSpec.expectedChord,
+        targetSeq: clipSpec.targetSeq,
+        confirmLatencyMs,
+        confirmedSequence: sim.confirmedEvents.map(e => e.chord),
+        unexpectedChords,
+        sessionCompleted: Boolean(sim.session.completed),
+        sessionMisplays: sim.session.wrongChordEvents,
+      };
+      details.full_range_88key_chords[clipSpec.id][profileId] = {
+        sim,
+        clipSpec,
+        firstMatch,
+        confirmLatencyMs,
+        unexpectedChords,
+      };
+    }
+  }
+
+  // Scenario F: Adversarial Isolated Single Note C1 (sub-C2 overtones must NOT confirm any chord)
+  for (const profileId of PROFILES) {
+    const sim = simulateTimeline('15_steinway_single_c1_adversarial.wav', {
+      profileId,
+      playStyle: 'block',
+      targetSeq: 'C',
+    });
+    const liveFrames = sim.frames.filter(fr => fr.isConfirmedLive).length;
+    const pillFrames = sim.frames.filter(fr => fr.litPillCount > 0).length;
+    const keyFrames = sim.frames.filter(fr => fr.litKeyCount > 0).length;
+
+    data.scenarios.single_c1_overtone_reject[profileId] = {
+      liveConfirmedFrames: liveFrames,
+      pillFlickerFrames: pillFrames,
+      keyFlickerFrames: keyFrames,
+      confirmedEventsCount: sim.confirmedEvents.length,
+    };
+    details.single_c1_overtone_reject[profileId] = { sim, liveFrames, pillFrames, keyFrames };
   }
 
   _stageEvalCache.stage6 = { data, details, timing, confirmMs: CONFIRM_T_MS, blockWindowMs: BLOCK_WINDOW_MS };

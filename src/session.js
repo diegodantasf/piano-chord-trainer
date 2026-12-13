@@ -49,6 +49,7 @@
 
       this.onsetTracker = createOnsetTracker();
       this.activeBlockChord = null;
+      this.verifiedBlockKey = null;
       this.blockSyncState = 'ok'; // 'ok' | 'rejected' | 'waiting'
       this.gate = new ChordStabilityGate();
 
@@ -100,6 +101,7 @@
       this.wrongCandidateMs = 0;
       this.needReattack = false;
       this.reattackReady = false;
+      this.verifiedBlockKey = null;
       this.blockSyncState = 'ok';
 
       if (clearSticky || resetOnsets) {
@@ -139,6 +141,7 @@
     processFrame(frame, settings) {
       const {
         freqBuf,
+        timeBuf,
         rms,
         sampleRate,
         fftSize,
@@ -157,7 +160,11 @@
       } = settings;
 
       this.rms = rms;
-      const hasLiveAudio = !micPreviewMuted && rms >= activeGate;
+      // Schmitt-trigger RMS hysteresis: require full activeGate to enter or confirm a chord,
+      // and allow a gentle -5 dB sustain floor (0.55x) only while a chord is already confirmed
+      // live so fast-decaying octave 7-8 piano tails smoothly complete holdTimeMs.
+      const effectiveGate = this.gate.confirmed ? activeGate * 0.55 : activeGate;
+      const hasLiveAudio = !micPreviewMuted && rms >= effectiveGate;
 
       let chromaRes = null;
       let detection = null;
@@ -173,13 +180,20 @@
           }
         }
 
-        chromaRes = frame.chromaRes || extractChroma(freqBuf, sampleRate, fftSize, a4Hz, pianoProfile);
+        chromaRes = frame.chromaRes || extractChroma(
+          freqBuf,
+          sampleRate,
+          fftSize,
+          a4Hz,
+          pianoProfile,
+          timeBuf ? { timeBuf } : null
+        );
         updateOnsetTracker(
           this.onsetTracker,
           chromaRes.rawPcEnergy,
           chromaRes.chroma,
           rms,
-          activeGate,
+          effectiveGate,
           nowMs,
           dtMs
         );
@@ -216,6 +230,9 @@
       if (!this.completed && target) {
         if (gateRes.isConfirmedLive) {
           const confirmed = gateRes.confirmed;
+          if (this.verifiedBlockKey && confirmed.key !== this.verifiedBlockKey) {
+            this.verifiedBlockKey = null;
+          }
           matchRes = chordMatchesTarget(
             confirmed.detection,
             target,
@@ -227,17 +244,23 @@
           if (matchRes.match && !this.needReattack) {
             blockOk = true;
             if (playStyle === 'block') {
-              const sync = checkBlockSynchrony(
-                this.onsetTracker,
-                Array.from(target.pcSet),
-                TIMING_DEFAULTS.BLOCK_WINDOW_MS,
-                this.activeBlockChord
-              );
-              blockOk = sync.isBlock;
-              if (!sync.isBlock) {
-                this.blockSyncState = (!sync.missingOnset && sync.spreadMs > TIMING_DEFAULTS.BLOCK_WINDOW_MS)
-                  ? 'rejected'
-                  : 'waiting';
+              if (this.verifiedBlockKey === confirmed.key) {
+                blockOk = true;
+              } else {
+                const sync = checkBlockSynchrony(
+                  this.onsetTracker,
+                  Array.from(target.pcSet),
+                  TIMING_DEFAULTS.BLOCK_WINDOW_MS,
+                  this.activeBlockChord
+                );
+                blockOk = sync.isBlock;
+                if (blockOk) {
+                  this.verifiedBlockKey = confirmed.key;
+                } else {
+                  this.blockSyncState = (!sync.missingOnset && sync.spreadMs > TIMING_DEFAULTS.BLOCK_WINDOW_MS)
+                    ? 'rejected'
+                    : 'waiting';
+                }
               }
             }
 
@@ -272,6 +295,7 @@
               this.wrongCandidateMs = 0;
             }
           } else {
+            this.verifiedBlockKey = null;
             this.holdAccumMs = 0;
             if (!gateRes.inGlitchGrace) {
               if (playStyle === 'block' && confirmed.key !== this.prevCompletedKey) {
@@ -310,11 +334,13 @@
             }
           }
         } else {
+          this.verifiedBlockKey = null;
           this.holdAccumMs = 0;
           this.wrongCandidateKey = null;
           this.wrongCandidateMs = 0;
         }
       } else {
+        this.verifiedBlockKey = null;
         this.holdAccumMs = 0;
       }
 
@@ -359,6 +385,7 @@
       if (!fromManualSkip) {
         this.activeBlockChord = (confirmed && confirmed.chord) || prevChord;
       }
+      this.verifiedBlockKey = null;
       this.holdAccumMs = 0;
       this.lastWrongKey = null;
       this.wrongCandidateKey = null;

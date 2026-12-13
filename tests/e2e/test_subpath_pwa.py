@@ -1,4 +1,4 @@
-"""Test 1: Static GitHub Pages subpath, reorganized modular CSS/JS/assets, sw.js v5, zero external net."""
+"""Test 1: Static GitHub Pages subpath, reorganized modular CSS/JS/assets, sw.js v6, zero external net."""
 
 import json
 import re
@@ -38,6 +38,7 @@ class TestSubpathPwa(E2ETestCase):
         ]
         js_modules = [
             "src/theory.js",
+            "src/dsp-frontend.js",
             "src/dsp.js",
             "src/audio-engine.js",
             "src/session.js",
@@ -60,6 +61,7 @@ class TestSubpathPwa(E2ETestCase):
             "primitives.css",
             "app.css",
             "theory.js",
+            "dsp-frontend.js",
             "dsp.js",
             "audio-engine.js",
             "session.js",
@@ -98,15 +100,19 @@ class TestSubpathPwa(E2ETestCase):
             "index.html must use classic <script defer> instead of type='module' so file:// works without CORS errors"
         )
 
-        # Verify sw.js cache version is piano-chord-trainer-v5
+        # Verify sw.js cache version is piano-chord-trainer-v6
         cache_match = re.search(r"CACHE_NAME\s*=\s*['\"]([^'\"]+)['\"]", sw_js)
         assert cache_match, "sw.js missing CACHE_NAME constant"
         cache_name = cache_match.group(1)
-        assert cache_name == "piano-chord-trainer-v5", (
-            f"sw.js CACHE_NAME must be 'piano-chord-trainer-v5', got '{cache_name}'"
+        assert cache_name == "piano-chord-trainer-v6", (
+            f"sw.js CACHE_NAME must be 'piano-chord-trainer-v6', got '{cache_name}'"
         )
 
-        # Verify sw.js precaches ALL 14 reorganized relative paths and removes legacy flat paths
+        # Verify sw.js CORE_ASSETS precaches ALL 15 reorganized relative paths (including ./src/dsp-frontend.js)
+        core_assets_match = re.search(r"CORE_ASSETS\s*=\s*\[([^\]]*)\]", sw_js, re.S)
+        assert core_assets_match, "sw.js missing CORE_ASSETS array"
+        core_assets = re.findall(r"['\"]([^'\"]+)['\"]", core_assets_match.group(1))
+
         html_assets = re.findall(r'(?:src|href)\s*=\s*["\'](\./[^"\']+\.(?:js|css|svg|webmanifest))["\']', index_html)
         expected_precache = sorted(
             set(
@@ -116,9 +122,10 @@ class TestSubpathPwa(E2ETestCase):
                 + html_assets
             )
         )
-        assert len(expected_precache) == 14, f"Expected 14 precached relative assets, got {len(expected_precache)}: {expected_precache}"
-        missing_precache = [asset for asset in expected_precache if f"'{asset}'" not in sw_js and f'"{asset}"' not in sw_js]
-        assert not missing_precache, f"sw.js missing required precache assets: {missing_precache}"
+        assert len(expected_precache) == 15, f"Expected 15 precached relative assets, got {len(expected_precache)}: {expected_precache}"
+        assert "./src/dsp-frontend.js" in core_assets, f"sw.js CORE_ASSETS missing './src/dsp-frontend.js': {core_assets}"
+        missing_precache = [asset for asset in expected_precache if asset not in core_assets]
+        assert not missing_precache, f"sw.js CORE_ASSETS missing required precache assets: {missing_precache}"
         for stale in ("./styles.css", "./tokens.css", "./app.js", "./icon.svg"):
             assert stale not in sw_js, f"sw.js must not reference removed legacy flat path {stale}"
 
@@ -162,11 +169,20 @@ class TestSubpathPwa(E2ETestCase):
             ctx = mobile_context(browser, {"width": 390, "height": 844})
             page = ctx.new_page()
             mon = attach_strict_monitors(page, self.origin)
+            loaded_responses = {}
+            page.on("response", lambda res: loaded_responses.__setitem__(res.url, res.status))
 
             resp = page.goto(self.base_url, wait_until="networkidle")
             assert resp and resp.status == 200, f"Subpath index returned {resp.status if resp else None}"
 
-            # Explicitly verify ALL 15 static files (+ .nojekyll) fetch HTTP 200 under /piano-chord-trainer/
+            # Verify ./src/dsp-frontend.js (and all JS modules) actually loaded over HTTP 200 during page boot
+            for mod in js_modules:
+                expected_url = f"{self.base_url}{mod}"
+                assert loaded_responses.get(expected_url) == 200, (
+                    f"Expected initial page load HTTP 200 for {expected_url}, got {loaded_responses.get(expected_url)}"
+                )
+
+            # Explicitly verify ALL 16 static files (+ .nojekyll) fetch HTTP 200 under /piano-chord-trainer/
             fetch_paths = [
                 "./",
                 "./index.html",
@@ -196,11 +212,13 @@ class TestSubpathPwa(E2ETestCase):
             ui_check = page.evaluate("""() => {
                 const bodyStyle = getComputedStyle(document.body);
                 const dsp = window.ChordDSP;
+                const frontend = window.ChordDSPFrontend;
                 const settingsPanel = document.getElementById('settingsPanel');
                 const voicingBtns = [...document.querySelectorAll('#voicingSegmented .voicing-btn')];
                 return {
                     hasModules: Boolean(
                         window.ChordTheory &&
+                        frontend &&
                         window.AudioEngine &&
                         window.PracticeSession &&
                         window.PianoKeyboardView &&
@@ -211,8 +229,17 @@ class TestSubpathPwa(E2ETestCase):
                     legacyVoicingCount: document.querySelectorAll('#cycleInversionBtn, #inversionLabel').length,
                     hasDsp: Boolean(
                         dsp &&
+                        dsp.MIN_MIDI === 21 &&
+                        dsp.MAX_MIDI === 108 &&
                         dsp.MIC_FILTER_SPEC &&
                         dsp.TIMING_DEFAULTS &&
+                        typeof dsp.getMicFilterStages === 'function' &&
+                        dsp.getMicFilterStages(48000).length === 7 &&
+                        typeof dsp.formatMicFilterLabel === 'function' &&
+                        dsp.formatMicFilterLabel(48000) === '48–4.5kHz BP' &&
+                        typeof dsp.chooseShortFftSize === 'function' &&
+                        typeof dsp.computeShortFftDb === 'function' &&
+                        typeof dsp.railsbackOffsetSemitones === 'function' &&
                         typeof dsp.computeSpectralPeaks === 'function' &&
                         typeof dsp.attenuateHarmonics === 'function' &&
                         typeof dsp.foldChromaAndBass === 'function' &&
@@ -255,7 +282,7 @@ class TestSubpathPwa(E2ETestCase):
                     stepCards: document.querySelectorAll('#sequenceRail .step-card').length,
                 };
             }""")
-            assert ui_check["hasModules"], "Missing one or more modular globals (ChordTheory/AudioEngine/PracticeSession/Views)"
+            assert ui_check["hasModules"], "Missing one or more modular globals (ChordTheory/ChordDSPFrontend/AudioEngine/PracticeSession/Views)"
             assert not ui_check["hasChromagramGlobal"], "window.ChromagramView should be removed"
             assert ui_check["spectrumDomCount"] == 0, (
                 f"Spectrum/Chromagram elements must be completely absent from DOM, found {ui_check['spectrumDomCount']}"
@@ -263,7 +290,7 @@ class TestSubpathPwa(E2ETestCase):
             assert ui_check["legacyVoicingCount"] == 0, (
                 f"Legacy #cycleInversionBtn/#inversionLabel should be replaced by #voicingSegmented, found {ui_check['legacyVoicingCount']}"
             )
-            assert ui_check["hasDsp"], "window.ChordDSP missing required filter spec, stage helpers, or stability gate"
+            assert ui_check["hasDsp"], "window.ChordDSP missing required full-88-key filter spec, frontend helpers, stage helpers, or stability gate"
             assert ui_check["bodyBg"] not in ("", "rgba(0, 0, 0, 0)", "transparent"), f"CSS not applied: {ui_check['bodyBg']}"
             assert ui_check["alertDisplay"] == "none", f"micAlertBanner should be hidden, got {ui_check['alertDisplay']}"
             assert ui_check["settingsDisplay"] == "none", f"settingsPanel should be hidden initially, got {ui_check['settingsDisplay']}"

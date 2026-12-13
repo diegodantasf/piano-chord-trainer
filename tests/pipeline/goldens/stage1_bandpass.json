@@ -1,53 +1,67 @@
 {
   "filterSpec": {
-    "highpassHz": 52,
-    "lowpassHz": 3000,
-    "butterworthQDb": [
-      -5.3329,
-      2.3226
+    "highpassHz": 48,
+    "lowpassHz": 4500,
+    "stageCount": 7,
+    "highpassQDb": [
+      -5.71948,
+      -3.0103,
+      5.71948
+    ],
+    "lowpassQDb": [
+      -5.85208,
+      -4.41753,
+      -0.91538,
+      8.17469
     ]
   },
   "transferResponseDb": {
-    "20Hz": -33.2,
-    "30Hz": -19.16,
-    "40Hz": -9.62,
-    "52Hz": -3.01,
-    "65.4Hz": -0.64,
-    "87.3Hz": -0.07,
+    "20Hz": -45.63,
+    "25Hz": -34,
+    "30Hz": -24.51,
+    "38Hz": -12.43,
+    "40Hz": -9.96,
+    "48Hz": -3.01,
+    "55Hz": -0.77,
+    "65.4Hz": -0.1,
+    "87.3Hz": 0,
     "261.6Hz": 0,
     "440Hz": 0,
-    "1318.5Hz": -0.01,
-    "2600Hz": -1.17,
-    "3000Hz": -3.01,
-    "4500Hz": -14.81,
-    "5500Hz": -22.18,
-    "8000Hz": -37.02
+    "1318.5Hz": 0,
+    "2600Hz": 0,
+    "3000Hz": -0.01,
+    "4186Hz": -1.12,
+    "4500Hz": -3.01,
+    "5500Hz": -15.12,
+    "6000Hz": -21.68,
+    "6800Hz": -31.45,
+    "8000Hz": -44.72
   },
   "clips": {
     "yamaha_c5_c_major_noisy": {
       "rmsBefore": 0.17886,
-      "rmsAfter": 0.08783,
-      "rmsDropDb": -6.18,
+      "rmsAfter": 0.08767,
+      "rmsDropDb": -6.19,
       "bandEnergyDb": {
-        "sub52Hz": -45.76,
-        "pass52to3000Hz": -29.82,
-        "above3000Hz": -55.56
+        "sub48Hz": -51.08,
+        "pass48to4500Hz": -29.8,
+        "above4500Hz": -49.25
       },
       "bandDeltaDb": {
-        "sub52Hz": -19.14,
-        "pass52to3000Hz": 0,
-        "above3000Hz": -23.42
+        "sub48Hz": -24.46,
+        "pass48to4500Hz": 0.01,
+        "above4500Hz": -17.1
       },
       "probeDeltasDb": {
         "thump_30Hz": {
           "beforeDb": -29.25,
-          "afterDb": -48.4,
-          "deltaDb": -19.15
+          "afterDb": -53.74,
+          "deltaDb": -24.49
         },
         "C2_65Hz": {
           "beforeDb": -65.63,
-          "afterDb": -66.2,
-          "deltaDb": -0.57
+          "afterDb": -65.58,
+          "deltaDb": 0.05
         },
         "C4_262Hz": {
           "beforeDb": -39.26,
@@ -56,8 +70,8 @@
         },
         "E4_330Hz": {
           "beforeDb": -43.9,
-          "afterDb": -43.9,
-          "deltaDb": 0
+          "afterDb": -43.89,
+          "deltaDb": 0.01
         },
         "G4_392Hz": {
           "beforeDb": -39.32,
@@ -71,8 +85,8 @@
         },
         "hiss_5500Hz": {
           "beforeDb": -37.09,
-          "afterDb": -59.27,
-          "deltaDb": -22.18
+          "afterDb": -52.21,
+          "deltaDb": -15.12
         }
       },
       "topPeaksAfter": [
@@ -90,7 +104,7 @@
         },
         {
           "freqHz": 130.7,
-          "db": -42.08
+          "db": -42.06
         },
         {
           "freqHz": 329.8,
@@ -112,28 +126,28 @@
     },
     "yamaha_c5_g_major_h3": {
       "rmsBefore": 0.16016,
-      "rmsAfter": 0.15161,
-      "rmsDropDb": -0.48,
+      "rmsAfter": 0.15176,
+      "rmsDropDb": -0.47,
       "bandEnergyDb": {
-        "sub52Hz": -55.61,
-        "pass52to3000Hz": -25.06,
-        "above3000Hz": -59.5
+        "sub48Hz": -62.04,
+        "pass48to4500Hz": -25.04,
+        "above4500Hz": -85.33
       },
       "bandDeltaDb": {
-        "sub52Hz": -21.52,
-        "pass52to3000Hz": 0,
-        "above3000Hz": -4.65
+        "sub48Hz": -27.95,
+        "pass48to4500Hz": 0.01,
+        "above4500Hz": -8.88
       },
       "probeDeltasDb": {
         "thump_28Hz": {
           "beforeDb": -37.3,
-          "afterDb": -58.89,
-          "deltaDb": -21.59
+          "afterDb": -65.5,
+          "deltaDb": -28.2
         },
         "G2_98Hz": {
           "beforeDb": -35.06,
-          "afterDb": -35.06,
-          "deltaDb": 0
+          "afterDb": -35.02,
+          "deltaDb": 0.04
         },
         "B3_247Hz": {
           "beforeDb": -38.76,
@@ -163,11 +177,11 @@
         },
         {
           "freqHz": 97.7,
-          "db": -34.48
+          "db": -34.44
         },
         {
           "freqHz": 494.2,
-          "db": -34.89
+          "db": -34.88
         },
         {
           "freqHz": 293.7,
@@ -179,11 +193,11 @@
         },
         {
           "freqHz": 246.7,
-          "db": -38.53
+          "db": -38.52
         },
         {
           "freqHz": 1374.3,
-          "db": -43.67
+          "db": -43.66
         },
         {
           "freqHz": 1176.6,
@@ -193,33 +207,33 @@
     },
     "steinway_slash_g_over_b": {
       "rmsBefore": 0.15878,
-      "rmsAfter": 0.15845,
-      "rmsDropDb": -0.02,
+      "rmsAfter": 0.15854,
+      "rmsDropDb": -0.01,
       "bandEnergyDb": {
-        "sub52Hz": -86.9,
-        "pass52to3000Hz": -24.4,
-        "above3000Hz": -77.38
+        "sub48Hz": -86.61,
+        "pass48to4500Hz": -24.4,
+        "above4500Hz": -97.12
       },
       "bandDeltaDb": {
-        "sub52Hz": -9.93,
-        "pass52to3000Hz": 0,
-        "above3000Hz": -4.25
+        "sub48Hz": -9.52,
+        "pass48to4500Hz": 0,
+        "above4500Hz": -12.76
       },
       "probeDeltasDb": {
         "B2_123Hz": {
           "beforeDb": -59.84,
-          "afterDb": -59.83,
-          "deltaDb": 0.01
+          "afterDb": -59.82,
+          "deltaDb": 0.02
         },
         "D3_147Hz": {
           "beforeDb": -42.88,
-          "afterDb": -42.88,
-          "deltaDb": 0
+          "afterDb": -42.87,
+          "deltaDb": 0.01
         },
         "G3_196Hz": {
           "beforeDb": -39.08,
-          "afterDb": -39.08,
-          "deltaDb": 0
+          "afterDb": -39.07,
+          "deltaDb": 0.01
         },
         "B3_247Hz": {
           "beforeDb": -35.67,
@@ -239,7 +253,7 @@
         },
         {
           "freqHz": 246.8,
-          "db": -35.4
+          "db": -35.39
         },
         {
           "freqHz": 392.9,
@@ -251,7 +265,7 @@
         },
         {
           "freqHz": 588.2,
-          "db": -37.55
+          "db": -37.54
         },
         {
           "freqHz": 196.6,
@@ -263,39 +277,39 @@
         },
         {
           "freqHz": 1381.9,
-          "db": -41.9
+          "db": -41.89
         }
       ]
     },
     "steinway_passband_c2_e6": {
       "rmsBefore": 0.22789,
-      "rmsAfter": 0.10289,
-      "rmsDropDb": -6.91,
+      "rmsAfter": 0.10782,
+      "rmsDropDb": -6.5,
       "bandEnergyDb": {
-        "sub52Hz": -39.31,
-        "pass52to3000Hz": -29.3,
-        "above3000Hz": -46.8
+        "sub48Hz": -40.74,
+        "pass48to4500Hz": -29.3,
+        "above4500Hz": -36.85
       },
       "bandDeltaDb": {
-        "sub52Hz": -15.53,
-        "pass52to3000Hz": 0.01,
-        "above3000Hz": -20.88
+        "sub48Hz": -16.96,
+        "pass48to4500Hz": 0.01,
+        "above4500Hz": -10.93
       },
       "probeDeltasDb": {
         "thump_25Hz": {
           "beforeDb": -28.95,
-          "afterDb": -54.42,
-          "deltaDb": -25.47
+          "afterDb": -62.98,
+          "deltaDb": -34.03
         },
         "thump_38Hz": {
           "beforeDb": -30.74,
-          "afterDb": -41.99,
-          "deltaDb": -11.25
+          "afterDb": -43.16,
+          "deltaDb": -12.42
         },
         "C2_65Hz": {
           "beforeDb": -68.1,
-          "afterDb": -68.55,
-          "deltaDb": -0.45
+          "afterDb": -67.95,
+          "deltaDb": 0.15
         },
         "C4_262Hz": {
           "beforeDb": -35.99,
@@ -304,45 +318,49 @@
         },
         "G4_392Hz": {
           "beforeDb": -39.12,
-          "afterDb": -39.11,
-          "deltaDb": 0.01
+          "afterDb": -39.1,
+          "deltaDb": 0.02
         },
         "E6_1319Hz": {
           "beforeDb": -42.1,
-          "afterDb": -42.09,
-          "deltaDb": 0.01
+          "afterDb": -42.08,
+          "deltaDb": 0.02
         },
         "hiss_5000Hz": {
           "beforeDb": -31.24,
-          "afterDb": -49.87,
-          "deltaDb": -18.63
+          "afterDb": -39.72,
+          "deltaDb": -8.48
         },
         "hiss_6800Hz": {
           "beforeDb": -31.94,
-          "afterDb": -62.33,
-          "deltaDb": -30.39
+          "afterDb": -63.39,
+          "deltaDb": -31.45
         }
       },
       "topPeaksAfter": [
         {
           "freqHz": 262,
-          "db": -35.2
+          "db": -35.19
         },
         {
           "freqHz": 392.8,
           "db": -39.08
         },
         {
-          "freqHz": 1326.2,
-          "db": -41.66
+          "freqHz": 5000,
+          "db": -39.19
         },
         {
-          "freqHz": 38,
-          "db": -41.98
+          "freqHz": 1326.2,
+          "db": -41.65
         },
         {
           "freqHz": 458.7,
           "db": -42.47
+        },
+        {
+          "freqHz": 38,
+          "db": -43.16
         },
         {
           "freqHz": 326.7,
@@ -350,98 +368,94 @@
         },
         {
           "freqHz": 195.7,
-          "db": -47.15
-        },
-        {
-          "freqHz": 859.1,
-          "db": -49.01
+          "db": -47.14
         }
       ]
     },
     "room_noise_moderate": {
       "rmsBefore": 0.16742,
-      "rmsAfter": 0.04184,
-      "rmsDropDb": -12.04,
+      "rmsAfter": 0.04211,
+      "rmsDropDb": -11.99,
       "bandEnergyDb": {
-        "sub52Hz": -42.35,
-        "pass52to3000Hz": -37.21,
-        "above3000Hz": -51.44
+        "sub48Hz": -46.17,
+        "pass48to4500Hz": -36.49,
+        "above4500Hz": -49.12
       },
       "bandDeltaDb": {
-        "sub52Hz": -16.33,
-        "pass52to3000Hz": -0.23,
-        "above3000Hz": -19.05
+        "sub48Hz": -20.14,
+        "pass48to4500Hz": -0.21,
+        "above4500Hz": -16.53
       },
       "probeDeltasDb": {
         "hvac_32Hz": {
           "beforeDb": -28.53,
-          "afterDb": -45.37,
-          "deltaDb": -16.84
+          "afterDb": -49.48,
+          "deltaDb": -20.95
         },
         "hiss_5500Hz": {
           "beforeDb": -38.02,
-          "afterDb": -60.2,
-          "deltaDb": -22.18
+          "afterDb": -53.14,
+          "deltaDb": -15.12
         }
       },
       "topPeaksAfter": [
         {
           "freqHz": 32,
-          "db": -45.34
+          "db": -49.46
+        },
+        {
+          "freqHz": 5500,
+          "db": -52.58
         },
         {
           "freqHz": 106.4,
-          "db": -53.03
+          "db": -53.01
         },
         {
-          "freqHz": 74.5,
-          "db": -53.85
+          "freqHz": 49.9,
+          "db": -53.41
         },
         {
-          "freqHz": 49.8,
-          "db": -54.59
+          "freqHz": 74.2,
+          "db": -53.64
         },
         {
           "freqHz": 204.8,
-          "db": -56.5
+          "db": -56.51
         },
         {
           "freqHz": 160.8,
-          "db": -57.66
+          "db": -57.65
         },
         {
           "freqHz": 237.6,
-          "db": -57.84
-        },
-        {
-          "freqHz": 596.7,
-          "db": -58.4
+          "db": -57.83
         }
       ]
     },
     "room_noise_quiet_loophole": {
       "rmsBefore": 0.01427,
-      "rmsAfter": 0.00913,
-      "rmsDropDb": -3.88,
+      "rmsAfter": 0.00978,
+      "rmsDropDb": -3.28,
       "bandEnergyDb": {
-        "sub52Hz": -67.91,
-        "pass52to3000Hz": -49.4,
-        "above3000Hz": -64.68
+        "sub48Hz": -67.44,
+        "pass48to4500Hz": -48.75,
+        "above4500Hz": -67.03
       },
       "bandDeltaDb": {
-        "sub52Hz": -9.41,
-        "pass52to3000Hz": -0.12,
-        "above3000Hz": -12.34
+        "sub48Hz": -8.83,
+        "pass48to4500Hz": -0.03,
+        "above4500Hz": -13.3
       },
       "probeDeltasDb": {},
       "topPeaksAfter": [
         {
           "freqHz": 92.6,
-          "db": -65.66
+          "db": -65.58
         },
         {
-          "freqHz": 75.1,
-          "db": -66.44
+          "freqHz": 75,
+          "db": -66.17
         },
         {
           "freqHz": 186.5,
@@ -452,20 +466,482 @@
           "db": -68.77
         },
         {
-          "freqHz": 163.4,
-          "db": -69.71
+          "freqHz": 163.3,
+          "db": -69.73
         },
         {
           "freqHz": 134.4,
-          "db": -69.84
+          "db": -69.83
         },
         {
           "freqHz": 105.4,
-          "db": -70.26
+          "db": -70.22
         },
         {
           "freqHz": 210,
           "db": -70.63
+        }
+      ]
+    },
+    "yamaha_c5_low_a0_major": {
+      "rmsBefore": 0.218,
+      "rmsAfter": 0.21745,
+      "rmsDropDb": -0.02,
+      "bandEnergyDb": {
+        "sub48Hz": -63.65,
+        "pass48to4500Hz": -21.05,
+        "above4500Hz": -90.72
+      },
+      "bandDeltaDb": {
+        "sub48Hz": -8.44,
+        "pass48to4500Hz": -0.01,
+        "above4500Hz": -6.39
+      },
+      "probeDeltasDb": {
+        "E2_82Hz": {
+          "beforeDb": -28.05,
+          "afterDb": -28.06,
+          "deltaDb": -0.01
+        },
+        "A2_110Hz": {
+          "beforeDb": -41.1,
+          "afterDb": -41.19,
+          "deltaDb": -0.09
+        },
+        "Cs3_139Hz": {
+          "beforeDb": -28.71,
+          "afterDb": -28.73,
+          "deltaDb": -0.02
+        }
+      },
+      "topPeaksAfter": [
+        {
+          "freqHz": 81.7,
+          "db": -28.02
+        },
+        {
+          "freqHz": 137.3,
+          "db": -28.66
+        },
+        {
+          "freqHz": 122.3,
+          "db": -36.36
+        },
+        {
+          "freqHz": 275.4,
+          "db": -36.74
+        },
+        {
+          "freqHz": 361.2,
+          "db": -40.24
+        },
+        {
+          "freqHz": 570.4,
+          "db": -40.51
+        },
+        {
+          "freqHz": 110.3,
+          "db": -40.57
+        },
+        {
+          "freqHz": 601.4,
+          "db": -40.83
+        }
+      ]
+    },
+    "steinway_low_c1_phonemic_hp85": {
+      "rmsBefore": 0.21739,
+      "rmsAfter": 0.21704,
+      "rmsDropDb": -0.01,
+      "bandEnergyDb": {
+        "sub48Hz": -81.26,
+        "pass48to4500Hz": -21.34,
+        "above4500Hz": -98.18
+      },
+      "bandDeltaDb": {
+        "sub48Hz": -4.03,
+        "pass48to4500Hz": 0,
+        "above4500Hz": -15.01
+      },
+      "probeDeltasDb": {
+        "E2_82Hz": {
+          "beforeDb": -39.64,
+          "afterDb": -39.68,
+          "deltaDb": -0.04
+        },
+        "G2_98Hz": {
+          "beforeDb": -35.37,
+          "afterDb": -35.36,
+          "deltaDb": 0.01
+        }
+      },
+      "topPeaksAfter": [
+        {
+          "freqHz": 195.9,
+          "db": -31.76
+        },
+        {
+          "freqHz": 412.7,
+          "db": -33.74
+        },
+        {
+          "freqHz": 163,
+          "db": -33.8
+        },
+        {
+          "freqHz": 97.5,
+          "db": -34.98
+        },
+        {
+          "freqHz": 361.6,
+          "db": -35.12
+        },
+        {
+          "freqHz": 578.9,
+          "db": -36.37
+        },
+        {
+          "freqHz": 642.3,
+          "db": -36.47
+        },
+        {
+          "freqHz": 692.7,
+          "db": -36.68
+        }
+      ]
+    },
+    "steinway_high_c6_triad": {
+      "rmsBefore": 0.12206,
+      "rmsAfter": 0.12196,
+      "rmsDropDb": -0.01,
+      "bandEnergyDb": {
+        "sub48Hz": -83.15,
+        "pass48to4500Hz": -23.17,
+        "above4500Hz": -86.75
+      },
+      "bandDeltaDb": {
+        "sub48Hz": -11.98,
+        "pass48to4500Hz": 0.01,
+        "above4500Hz": -8.38
+      },
+      "probeDeltasDb": {
+        "C6_1052Hz": {
+          "beforeDb": -31.35,
+          "afterDb": -31.35,
+          "deltaDb": 0
+        },
+        "E6_1326Hz": {
+          "beforeDb": -32.19,
+          "afterDb": -32.18,
+          "deltaDb": 0.01
+        },
+        "G6_1580Hz": {
+          "beforeDb": -36.37,
+          "afterDb": -36.36,
+          "deltaDb": 0.01
+        }
+      },
+      "topPeaksAfter": [
+        {
+          "freqHz": 1051.4,
+          "db": -31.32
+        },
+        {
+          "freqHz": 1326.2,
+          "db": -31.99
+        },
+        {
+          "freqHz": 1579.5,
+          "db": -36.33
+        },
+        {
+          "freqHz": 1565.4,
+          "db": -44.92
+        },
+        {
+          "freqHz": 1024.9,
+          "db": -51.06
+        },
+        {
+          "freqHz": 980.1,
+          "db": -52.81
+        },
+        {
+          "freqHz": 993.4,
+          "db": -55.94
+        },
+        {
+          "freqHz": 1301.3,
+          "db": -56
+        }
+      ]
+    },
+    "steinway_high_f7_c8_triad": {
+      "rmsBefore": 0.09839,
+      "rmsAfter": 0.09679,
+      "rmsDropDb": -0.14,
+      "bandEnergyDb": {
+        "sub48Hz": -87.86,
+        "pass48to4500Hz": -24.21,
+        "above4500Hz": -60.85
+      },
+      "bandDeltaDb": {
+        "sub48Hz": -15.64,
+        "pass48to4500Hz": -0.12,
+        "above4500Hz": -9.38
+      },
+      "probeDeltasDb": {
+        "F7_2822Hz": {
+          "beforeDb": -39.64,
+          "afterDb": -39.65,
+          "deltaDb": -0.01
+        },
+        "A7_3615Hz": {
+          "beforeDb": -41.3,
+          "afterDb": -41.43,
+          "deltaDb": -0.13
+        },
+        "C8_4296Hz": {
+          "beforeDb": -44.3,
+          "afterDb": -45.96,
+          "deltaDb": -1.66
+        }
+      },
+      "topPeaksAfter": [
+        {
+          "freqHz": 2825,
+          "db": -39.61
+        },
+        {
+          "freqHz": 3612.5,
+          "db": -41.43
+        },
+        {
+          "freqHz": 407.1,
+          "db": -45.79
+        },
+        {
+          "freqHz": 4295.8,
+          "db": -45.87
+        },
+        {
+          "freqHz": 1153.1,
+          "db": -46.65
+        },
+        {
+          "freqHz": 421.4,
+          "db": -46.76
+        },
+        {
+          "freqHz": 1465.2,
+          "db": -47.03
+        },
+        {
+          "freqHz": 147.6,
+          "db": -47.28
+        }
+      ]
+    },
+    "yamaha_c5_wide_5oct_g": {
+      "rmsBefore": 0.21424,
+      "rmsAfter": 0.21338,
+      "rmsDropDb": -0.03,
+      "bandEnergyDb": {
+        "sub48Hz": -49.09,
+        "pass48to4500Hz": -19.9,
+        "above4500Hz": -66.54
+      },
+      "bandDeltaDb": {
+        "sub48Hz": -6.57,
+        "pass48to4500Hz": 0.01,
+        "above4500Hz": -7.13
+      },
+      "probeDeltasDb": {
+        "D2_73Hz": {
+          "beforeDb": -34.94,
+          "afterDb": -35.17,
+          "deltaDb": -0.23
+        },
+        "B5_988Hz": {
+          "beforeDb": -39.11,
+          "afterDb": -39.1,
+          "deltaDb": 0.01
+        },
+        "D6_1175Hz": {
+          "beforeDb": -33.99,
+          "afterDb": -33.99,
+          "deltaDb": 0
+        },
+        "G6_1568Hz": {
+          "beforeDb": -36.29,
+          "afterDb": -36.29,
+          "deltaDb": 0
+        }
+      },
+      "topPeaksAfter": [
+        {
+          "freqHz": 146.2,
+          "db": -27.13
+        },
+        {
+          "freqHz": 97.1,
+          "db": -30.25
+        },
+        {
+          "freqHz": 1181.3,
+          "db": -33.89
+        },
+        {
+          "freqHz": 74.7,
+          "db": -34.59
+        },
+        {
+          "freqHz": 1580.8,
+          "db": -35.86
+        },
+        {
+          "freqHz": 292.9,
+          "db": -37.16
+        },
+        {
+          "freqHz": 219.4,
+          "db": -38.57
+        },
+        {
+          "freqHz": 992,
+          "db": -38.71
+        }
+      ]
+    },
+    "steinway_wide_slash_g_b1": {
+      "rmsBefore": 0.20171,
+      "rmsAfter": 0.20143,
+      "rmsDropDb": -0.01,
+      "bandEnergyDb": {
+        "sub48Hz": -92.62,
+        "pass48to4500Hz": -21.86,
+        "above4500Hz": -97.7
+      },
+      "bandDeltaDb": {
+        "sub48Hz": -17.69,
+        "pass48to4500Hz": 0.01,
+        "above4500Hz": -13.06
+      },
+      "probeDeltasDb": {
+        "B1_62Hz": {
+          "beforeDb": -56.03,
+          "afterDb": -56.51,
+          "deltaDb": -0.48
+        },
+        "G4_392Hz": {
+          "beforeDb": -31.48,
+          "afterDb": -31.47,
+          "deltaDb": 0.01
+        },
+        "B4_494Hz": {
+          "beforeDb": -34.85,
+          "afterDb": -34.83,
+          "deltaDb": 0.02
+        },
+        "D5_587Hz": {
+          "beforeDb": -32.19,
+          "afterDb": -32.19,
+          "deltaDb": 0
+        }
+      },
+      "topPeaksAfter": [
+        {
+          "freqHz": 393.1,
+          "db": -31.35
+        },
+        {
+          "freqHz": 184.8,
+          "db": -32.08
+        },
+        {
+          "freqHz": 588.8,
+          "db": -32.18
+        },
+        {
+          "freqHz": 308.9,
+          "db": -34.24
+        },
+        {
+          "freqHz": 494.5,
+          "db": -34.63
+        },
+        {
+          "freqHz": 370.8,
+          "db": -37.91
+        },
+        {
+          "freqHz": 247,
+          "db": -38.2
+        },
+        {
+          "freqHz": 433.1,
+          "db": -38.66
+        }
+      ]
+    },
+    "steinway_single_c1_adversarial": {
+      "rmsBefore": 0.24976,
+      "rmsAfter": 0.24833,
+      "rmsDropDb": -0.05,
+      "bandEnergyDb": {
+        "sub48Hz": -79.34,
+        "pass48to4500Hz": -20.3,
+        "above4500Hz": -95.35
+      },
+      "bandDeltaDb": {
+        "sub48Hz": -19.16,
+        "pass48to4500Hz": 0.01,
+        "above4500Hz": -15.37
+      },
+      "probeDeltasDb": {
+        "C1_H2_65Hz": {
+          "beforeDb": -47.27,
+          "afterDb": -47.34,
+          "deltaDb": -0.07
+        },
+        "C1_H3_98Hz": {
+          "beforeDb": -35.73,
+          "afterDb": -35.71,
+          "deltaDb": 0.02
+        }
+      },
+      "topPeaksAfter": [
+        {
+          "freqHz": 195.3,
+          "db": -29.7
+        },
+        {
+          "freqHz": 361.6,
+          "db": -30
+        },
+        {
+          "freqHz": 162.5,
+          "db": -30.21
+        },
+        {
+          "freqHz": 327.7,
+          "db": -33.53
+        },
+        {
+          "freqHz": 395.4,
+          "db": -34.14
+        },
+        {
+          "freqHz": 97.3,
+          "db": -35.53
+        },
+        {
+          "freqHz": 499.2,
+          "db": -36.38
+        },
+        {
+          "freqHz": 716.6,
+          "db": -36.5
         }
       ]
     }

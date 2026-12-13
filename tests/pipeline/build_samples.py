@@ -20,6 +20,7 @@ import math
 import os
 import random
 import struct
+import tempfile
 import urllib.parse
 import urllib.request
 import wave
@@ -27,15 +28,23 @@ import wave
 SAMPLE_RATE = 48000
 SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
 SAMPLES_DIR = os.path.join(SCRIPT_DIR, "samples")
-RAW_CACHE_DIR = "/tmp/piano_pipeline_raw_cache"
+RAW_CACHE_DIR = os.environ.get(
+    "PIANO_RAW_CACHE_DIR",
+    os.path.join(tempfile.gettempdir(), "piano_pipeline_raw_cache"),
+)
 
 SALAMANDER_BASE = (
     "https://raw.githubusercontent.com/sfzinstruments/SalamanderGrandPiano/master/Samples/"
 )
 UIOWA_BASE = "https://theremin.music.uiowa.edu/sound%20files/MIS/Piano_Other/piano/"
 
-# Salamander Grand Piano v3 minor-third anchors (MIDI -> filename)
+# Salamander Grand Piano v3 minor-third anchors across A0..F#6 (MIDI -> filename)
 SALAMANDER_ANCHORS = {
+    21: "A0v12.flac",
+    24: "C1v12.flac",
+    27: "D#1v12.flac",
+    30: "F#1v12.flac",
+    33: "A1v12.flac",
     36: "C2v12.flac",
     39: "D#2v12.flac",
     42: "F#2v12.flac",
@@ -49,6 +58,9 @@ SALAMANDER_ANCHORS = {
     66: "F#4v12.flac",
     69: "A4v12.flac",
     72: "C5v12.flac",
+    84: "C6v12.flac",
+    87: "D#6v12.flac",
+    90: "F#6v12.flac",
 }
 
 SALAMANDER_EXTRAS = {
@@ -59,9 +71,15 @@ SALAMANDER_EXTRAS = {
     "harm_f#3": "harmLF#3.flac",
 }
 
-# UIowa Steinway Model B native chromatic notes (ZERO pitch shifting)
+# UIowa Steinway Model B native chromatic notes (ZERO pitch shifting).
+# Note: Upstream UIowa Piano.mf.{G7,A7,B7,C8} are shifted ~1 semitone flat (-50..-67c);
+# Piano.ff.{F7,A7,C8} are pitch-verified (+18..+46c authentic Steinway Railsback stretch).
 UIOWA_NOTES = {
+    24: "Piano.mf.C1.aiff",
+    31: "Piano.mf.G1.aiff",
+    35: "Piano.mf.B1.aiff",
     36: "Piano.mf.C2.aiff",
+    40: "Piano.mf.E2.aiff",
     47: "Piano.mf.B2.aiff",
     50: "Piano.mf.D3.aiff",
     55: "Piano.mf.G3.aiff",
@@ -69,7 +87,14 @@ UIOWA_NOTES = {
     60: "Piano.mf.C4.aiff",
     62: "Piano.mf.D4.aiff",
     67: "Piano.mf.G4.aiff",
+    71: "Piano.mf.B4.aiff",
+    74: "Piano.mf.D5.aiff",
+    84: "Piano.mf.C6.aiff",
     88: "Piano.mf.E6.aiff",
+    91: "Piano.mf.G6.aiff",
+    101: "Piano.ff.F7.aiff",
+    105: "Piano.ff.A7.aiff",
+    108: "Piano.ff.C8.aiff",
 }
 
 
@@ -245,12 +270,66 @@ def slice_with_envelope(samples: list[float], duration_sec: float, release_sec: 
     return out
 
 
+def trim_robust_onset(samples: list[float], sr: int, pre_ms: float = 3.0) -> list[float]:
+    """Align hammer-strike onset robustly using 5ms RMS, ignoring pre-strike noise clicks."""
+    win = max(1, int(round(0.005 * sr)))
+    hop = max(1, int(round(0.001 * sr)))
+    limit = min(len(samples) - win, int(round(1.8 * sr)))
+    if limit <= 0:
+        return list(samples)
+    ps = [0.0] * (limit + win + 1)
+    for i in range(limit + win):
+        x = samples[i]
+        ps[i + 1] = ps[i] + x * x
+    rms_vals = [(i, math.sqrt((ps[i + win] - ps[i]) / win)) for i in range(0, limit, hop)]
+    pk_i, pk_r = max(rms_vals, key=lambda t: t[1])
+    if pk_r < 1e-6:
+        return list(samples)
+    onset_i = next((i for i, r in rms_vals if r >= pk_r * 0.20), pk_i)
+    start_search = max(0, onset_i - int(0.025 * sr))
+    pk_abs = max(abs(samples[j]) for j in range(start_search, min(len(samples), pk_i + win)))
+    exact_i = onset_i
+    for j in range(start_search, onset_i):
+        if abs(samples[j]) >= pk_abs * 0.04:
+            exact_i = j
+            break
+    start = max(0, exact_i - int(round((pre_ms / 1000.0) * sr)))
+    out = samples[start:]
+    fade_n = min(len(out), int(round(0.0015 * sr)))
+    for i in range(fade_n):
+        out[i] *= 0.5 * (1.0 - math.cos(math.pi * i / fade_n))
+    return out
+
+
+def apply_biquad_hp2(samples: list[float], cutoff_hz: float, q: float = 0.70710678) -> list[float]:
+    """2nd-order Butterworth highpass filter (simulates smartphone MEMS mic bass rolloff)."""
+    w0 = 2.0 * math.pi * cutoff_hz / SAMPLE_RATE
+    cw = math.cos(w0)
+    sw = math.sin(w0)
+    alpha = sw / (2.0 * q)
+    a0 = 1.0 + alpha
+    b0 = ((1.0 + cw) * 0.5) / a0
+    b1 = (-(1.0 + cw)) / a0
+    b2 = ((1.0 + cw) * 0.5) / a0
+    a1 = (-2.0 * cw) / a0
+    a2 = (1.0 - alpha) / a0
+    out = [0.0] * len(samples)
+    z1 = z2 = 0.0
+    for i, x in enumerate(samples):
+        y = b0 * x + z1
+        z1 = b1 * x - a1 * y + z2
+        z2 = b2 * x - a2 * y
+        out[i] = y
+    return out
+
+
 class RealPianoBank:
     def __init__(self):
         self.sources_manifest = []
         self._salamander_cache = {}
         self._uiowa_cache = {}
         self._extra_cache = {}
+        self._full_range_cache = {}
 
     def _record_source(self, collection: str, label: str, url: str, path: str, license_str: str):
         self.sources_manifest.append({
@@ -337,6 +416,78 @@ class RealPianoBank:
             trimmed = [x * (0.14 / r) for x in trimmed]
         self._uiowa_cache[midi] = trimmed
         return trimmed
+
+    def load_full_range_note(self, source: str, midi: int) -> list[float]:
+        """Load full-88-key note normalized by 50ms attack RMS=0.12 (preserves natural treble decay)."""
+        key = (source, midi)
+        if key in self._full_range_cache:
+            return self._full_range_cache[key]
+        if source == "salamander":
+            anchor_midi = min(SALAMANDER_ANCHORS.keys(), key=lambda a: abs(a - midi))
+            semis = midi - anchor_midi
+            if abs(semis) > 1:
+                raise ValueError(f"No Salamander anchor within ±1 semitone for MIDI {midi}")
+            fname = SALAMANDER_ANCHORS[anchor_midi]
+            url = SALAMANDER_BASE + urllib.parse.quote(fname)
+            local = download_cached(url, f"sal_{fname}")
+            if not any(s["label"] == fname for s in self.sources_manifest):
+                self._record_source(
+                    "Salamander Grand Piano v3 (Yamaha C5 Concert Grand, 48 kHz 24-bit)",
+                    fname,
+                    url,
+                    local,
+                    "CC-BY 3.0 (Alexander Holm)",
+                )
+            mono, sr = read_audio_mono(local, max_sec=2.6)
+            eff_in = sr * (2.0 ** (semis / 12.0))
+            resampled = resample_soxr(mono, eff_in, SAMPLE_RATE)
+        elif source == "uiowa":
+            fname = UIOWA_NOTES[midi]
+            url = UIOWA_BASE + urllib.parse.quote(fname)
+            local = download_cached(url, f"uiowa_{fname}")
+            if not any(s["label"] == fname for s in self.sources_manifest):
+                self._record_source(
+                    "University of Iowa MIS Piano (Steinway & Sons Model B, 44.1 kHz 16-bit)",
+                    fname,
+                    url,
+                    local,
+                    "Public Domain / Unrestricted (L. Fritts, UIowa EMS)",
+                )
+            mono, sr = read_audio_mono(local, max_sec=2.6)
+            resampled = resample_soxr(mono, sr, SAMPLE_RATE)
+        else:
+            raise ValueError(f"Unsupported piano source: {source}")
+
+        trimmed = trim_robust_onset(resampled, SAMPLE_RATE)
+        win50 = trimmed[: int(0.05 * SAMPLE_RATE)]
+        r50 = rms_of(win50)
+        if r50 > 1e-6:
+            trimmed = [x * (0.12 / r50) for x in trimmed]
+        self._full_range_cache[key] = trimmed
+        return trimmed
+
+
+def render_full_range_clip(
+    bank: RealPianoBank,
+    source: str,
+    midis: list[int],
+    weights: list[float],
+    duration_sec: float = 1.8,
+    attack_sec: float = 0.15,
+    stagger_sec: float = 0.007,
+    target_peak: float = 0.72,
+    hp_cutoff_hz: float | None = None,
+) -> list[float]:
+    buf = [0.0] * int(round(duration_sec * SAMPLE_RATE))
+    for idx, m in enumerate(midis):
+        note = bank.load_full_range_note(source, m)
+        t0 = attack_sec + idx * stagger_sec
+        avail = max(0.05, duration_sec - t0 - 0.03)
+        seg = slice_with_envelope(note, avail, release_sec=0.045)
+        mix_into(buf, seg, t0, gain=weights[idx])
+    if hp_cutoff_hz is not None:
+        buf = apply_biquad_hp2(buf, hp_cutoff_hz)
+    return normalize_peak(buf, target_peak)
 
 
 def mix_into(dst: list[float], src: list[float], start_sec: float, gain: float = 1.0):
@@ -633,6 +784,83 @@ def main():
         5.4, rms_of(prog_buf), sha256_file(p08)
     ))
 
+    # -----------------------------------------------------------------------
+    # 09-15: Full-88-Key Real-Piano Coverage (A0=27.5Hz through C8=4186Hz)
+    # -----------------------------------------------------------------------
+    full_range_specs = [
+        (
+            "09_yamaha_c5_low_a0_major.wav",
+            "salamander",
+            [21, 28, 33, 37],
+            [1.20, 1.0, 1.0, 0.95],
+            None,
+            "Yamaha C5 (Salamander v12) bottom-of-piano A major [A0,E1,A1,C#2] (27.5-69.3 Hz)",
+        ),
+        (
+            "10_steinway_low_c1_phonemic_hp85.wav",
+            "uiowa",
+            [24, 31, 40],
+            [1.15, 1.0, 1.0],
+            85.0,
+            "Steinway Model B (UIowa MIS native) low C major [C1,G1,E2] + 85 Hz 2nd-order phone mic HPF (missing-fundamental sub-bass)",
+        ),
+        (
+            "11_steinway_high_c6_triad.wav",
+            "uiowa",
+            [84, 88, 91],
+            [1.10, 1.0, 1.0],
+            None,
+            "Steinway Model B (UIowa MIS native) high C major [C6,E6,G6] (1047-1568 Hz, hammer-thump resistance)",
+        ),
+        (
+            "12_steinway_high_f7_c8_triad.wav",
+            "uiowa",
+            [101, 105, 108],
+            [1.10, 1.0, 1.0],
+            None,
+            "Steinway Model B (UIowa MIS ff pitch-verified) top-of-piano F major [F7,A7,C8] (2794-4186 Hz, +45c Railsback stretch & 180ms decay)",
+        ),
+        (
+            "13_yamaha_c5_wide_5oct_g.wav",
+            "salamander",
+            [31, 38, 83, 86, 91],
+            [1.25, 1.10, 0.85, 0.85, 0.85],
+            None,
+            "Yamaha C5 (Salamander v12) 5-octave wide G major: LH [G1,D2] + RH [B5,D6,G6] (wide-voicing + sustain-tail subset guard)",
+        ),
+        (
+            "14_steinway_wide_slash_g_b1.wav",
+            "uiowa",
+            [35, 67, 71, 74],
+            [1.30, 0.95, 0.95, 0.95],
+            None,
+            "Steinway Model B (UIowa MIS native) sub-C2 slash G/B: LH [B1] (61.7 Hz) + RH [G4,B4,D5]",
+        ),
+        (
+            "15_steinway_single_c1_adversarial.wav",
+            "uiowa",
+            [24],
+            [1.0],
+            None,
+            "Steinway Model B (UIowa MIS native) isolated single note C1 (32.7 Hz, sub-C2 overtone single-note rejection)",
+        ),
+    ]
+    for fname, src_kind, midis, weights, hp_hz, desc in full_range_specs:
+        buf = render_full_range_clip(
+            bank,
+            src_kind,
+            midis,
+            weights,
+            duration_sec=1.8,
+            attack_sec=0.15,
+            stagger_sec=0.007,
+            target_peak=0.72,
+            hp_cutoff_hz=hp_hz,
+        )
+        out_path = os.path.join(SAMPLES_DIR, fname)
+        write_wav_mono16(out_path, buf)
+        clips_meta.append((fname, desc, 1.8, rms_of(buf), sha256_file(out_path)))
+
     # Write SOURCES.md documenting exact provenance & SHA256 hashes
     md_lines = [
         "# Pipeline Test Audio Samples — Provenance & Manifest",
@@ -645,7 +873,7 @@ def main():
         "   - Author: Alexander Holm",
         "   - License: CC-BY 3.0",
         "   - Upstream mirror: `https://github.com/sfzinstruments/SalamanderGrandPiano/tree/master/Samples`",
-        "2. **University of Iowa Electronic Music Studios (MIS Piano)** — Real recorded **Steinway & Sons Model B Grand Piano** (`44.1 kHz 16-bit` lossless AIFF, chromatically sampled on every MIDI key with zero pitch-shifting).",
+        "2. **University of Iowa Electronic Music Studios (MIS Piano)** — Real recorded **Steinway & Sons Model B Grand Piano** (`44.1 kHz 16-bit` lossless AIFF, chromatically sampled on every MIDI key with zero pitch-shifting; uses pitch-verified `Piano.ff.{F7,A7,C8}` in octave 7–8 because upstream `Piano.mf.{G7,A7,B7,C8}` are shifted ~1 semitone flat).",
         "   - Author: Lawrence Fritts, University of Iowa Electronic Music Studios",
         "   - License: Unrestricted / Public Domain (`may be downloaded and used for any projects without restrictions`)",
         "   - Upstream URL: `https://theremin.music.uiowa.edu/mispiano.html`",

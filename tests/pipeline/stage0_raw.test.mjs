@@ -15,8 +15,8 @@ describe('Pipeline Stage 0: Raw Time & Frequency Domain', () => {
       assert.ok(rawRms > 0.005, `[${sc.id}] raw RMS should be non-trivial (${rawRms.toFixed(5)})`);
 
       if (sc.id === 'yamaha_c5_c_major_noisy' || sc.id === 'steinway_passband_c2_e6') {
-        assert.ok(bands.sub52Hz > -35, `[${sc.id}] raw audio must contain strong <52Hz thump (${bands.sub52Hz} dB)`);
-        assert.ok(bands.above3000Hz > -38, `[${sc.id}] raw audio must contain strong >3kHz hiss (${bands.above3000Hz} dB)`);
+        assert.ok(bands.sub48Hz > -35, `[${sc.id}] raw audio must contain strong <48Hz thump (${bands.sub48Hz} dB)`);
+        assert.ok(bands.above4500Hz > -38, `[${sc.id}] raw audio must contain strong >4.5kHz hiss (${bands.above4500Hz} dB)`);
       }
     });
   }

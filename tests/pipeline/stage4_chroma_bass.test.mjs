@@ -19,17 +19,24 @@ describe('Pipeline Stage 4: Octave Folding, 12-Bin Chroma & Bass Detection', () 
         const { chordToneMin, nonChordToneMax, worstNonChordPc, separationRatio } = metricsByClip[sc.id][profileId];
 
         if (sc.expectedChord) {
+          const maxOut = sc.maxNonChord ?? 0.30;
+          const minSep = sc.minSepRatio ?? 2.0;
           assert.ok(
             chordToneMin >= 0.28,
             `[${sc.id}/${profileId}] chord tones strong: min=${chordToneMin.toFixed(3)} >= 0.28`
           );
           assert.ok(
-            nonChordToneMax <= 0.30,
-            `[${sc.id}/${profileId}] non-chord tones suppressed: max=${nonChordToneMax.toFixed(3)} (${PC_NAMES[worstNonChordPc]}) <= 0.30`
+            nonChordToneMax <= maxOut,
+            `[${sc.id}/${profileId}] non-chord tones suppressed: max=${nonChordToneMax.toFixed(3)} (${PC_NAMES[worstNonChordPc]}) <= ${maxOut}`
           );
           assert.ok(
-            separationRatio >= 2.0,
-            `[${sc.id}/${profileId}] chroma separation ratio >= 2.0 (got ${separationRatio.toFixed(2)})`
+            separationRatio >= minSep,
+            `[${sc.id}/${profileId}] chroma separation ratio >= ${minSep} (got ${separationRatio.toFixed(2)})`
+          );
+        } else if (sc.isSingleNoteControl) {
+          assert.ok(
+            chordToneMin >= 0.90,
+            `[${sc.id}/${profileId}] single-note fundamental pitch class dominant >= 0.90 (got ${chordToneMin.toFixed(3)})`
           );
         }
         if (sc.expectedBassPc !== undefined) {

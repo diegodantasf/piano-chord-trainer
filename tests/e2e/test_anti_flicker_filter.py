@@ -1,4 +1,4 @@
-"""Tests 12 & 13: Sticky last-recognized chord, 60fps anti-flicker, mic bandpass filter (52-3000 Hz) & brief-burst (< T) rejection."""
+"""Tests 12 & 13: Sticky last-recognized chord, 60fps anti-flicker, mic bandpass filter (48-4500 Hz, 7-stage) & brief-burst (< T) rejection."""
 
 import sys
 import time
@@ -142,7 +142,7 @@ class TestAntiFlickerFilter(E2ETestCase):
             browser.close()
 
     # =========================================================================
-    # TEST 13: Mic Bandpass Filter (52-3000 Hz) & Brief-Burst (< T) Rejection
+    # TEST 13: Mic Bandpass Filter (48–4500 Hz, 7-stage) & Brief-Burst (< T) Rejection
     # =========================================================================
     def test_mic_bandpass_and_brief_burst_rejection(self):
         wav_path = FIXTURES_DIR / "filter_and_brief_burst_test.wav"
@@ -152,6 +152,31 @@ class TestAntiFlickerFilter(E2ETestCase):
             page = ctx.new_page()
             mon = attach_strict_monitors(page, self.origin)
             page.goto(self.base_url, wait_until="networkidle")
+
+            # Verify upgraded 7-stage Butterworth bandpass spec (6th-order 48 Hz HPF + 8th-order 4500 Hz LPF)
+            bp_spec = page.evaluate("""() => {
+                const dsp = window.ChordDSP;
+                const stages48 = dsp.getMicFilterStages(48000);
+                return {
+                    highpassHz: dsp.MIC_FILTER_SPEC.highpassHz,
+                    lowpassHz: dsp.MIC_FILTER_SPEC.lowpassHz,
+                    highpassOrder: dsp.MIC_FILTER_SPEC.highpassOrder,
+                    lowpassOrder: dsp.MIC_FILTER_SPEC.lowpassOrder,
+                    stageCount: stages48.length,
+                    hpFreqs: stages48.filter(s => s.type === 'highpass').map(s => s.frequencyHz),
+                    lpFreqs: stages48.filter(s => s.type === 'lowpass').map(s => s.frequencyHz),
+                    label48k: dsp.formatMicFilterLabel(48000),
+                    label8k: dsp.formatMicFilterLabel(8000),
+                };
+            }""")
+            assert bp_spec["highpassHz"] == 48 and bp_spec["highpassOrder"] == 6, f"Unexpected HPF spec: {bp_spec}"
+            assert bp_spec["lowpassHz"] == 4500 and bp_spec["lowpassOrder"] == 8, f"Unexpected LPF spec: {bp_spec}"
+            assert bp_spec["stageCount"] == 7, f"Expected 7 Butterworth stages, got {bp_spec}"
+            assert bp_spec["hpFreqs"] == [48, 48, 48], f"Expected 3x 48 Hz HPF biquads, got {bp_spec['hpFreqs']}"
+            assert bp_spec["lpFreqs"] == [4500, 4500, 4500, 4500], f"Expected 4x 4500 Hz LPF biquads, got {bp_spec['lpFreqs']}"
+            assert bp_spec["label48k"] == "48–4.5kHz BP", f"Unexpected 48 kHz filter label: {bp_spec['label48k']}"
+            assert bp_spec["label8k"] == "48–3.6kHz BP", f"Unexpected 8 kHz Nyquist-clamped label: {bp_spec['label8k']}"
+
             start_live_frame_monitor(page)
 
             page.locator("#toggleAudioBtn").tap()
@@ -161,7 +186,13 @@ class TestAntiFlickerFilter(E2ETestCase):
             )
             assert ok, "Never entered Listening (Mic) in bandpass/brief-burst test"
 
-            # Wait for full timeline: C -> silence -> 30Hz+5500Hz -> silence -> 110ms F#m -> silence -> G -> Step 3 (Am)
+            # Verify live telemetry dynamically displays the upgraded 48–4.5kHz BP passband
+            telemetry_text = page.locator("#audioTelemetryReadout").text_content().strip()
+            assert "48–4.5kHz BP" in telemetry_text, (
+                f"Expected live mic telemetry to include '48–4.5kHz BP', got: {telemetry_text}"
+            )
+
+            # Wait for full timeline: C -> silence -> 30Hz+6000Hz -> silence -> 110ms F#m -> silence -> G -> Step 3 (Am)
             advanced_to_am, _ = wait_for_condition(
                 lambda: page.locator("#progressSummary").text_content().strip() == "Step 3 of 4"
                 and page.locator("#targetChordName").text_content().strip() == "Am",
@@ -204,27 +235,45 @@ class TestAntiFlickerFilter(E2ETestCase):
             # (b)-(f) Inspect EVERY 60fps frame between sticky C silence and G confirmation
             quiet_to_g = frames[idx_sticky_quiet:idx_g_confirm]
 
-            # (c) Out-of-band 30 Hz + >=5500 Hz burst (WAV 1.55-2.15s, unfiltered 8.0% RMS) -> must stay < 1.4% gate!
-            oob_frames = [f for f in quiet_to_g if t_quiet + 250.0 <= f["t"] <= t_quiet + 950.0]
-            assert oob_frames, f"No frames captured in 30Hz+5500Hz window after t_quiet={t_quiet}ms"
-            max_oob_rms = max(f["rms"] for f in oob_frames)
-            assert max_oob_rms < 1.4, (
-                f"Web Audio 52-3000 Hz bandpass filter failed to suppress 30Hz+5500Hz (8% raw) below 1.4% gate! "
-                f"Observed peak RMS={max_oob_rms:.2f}%"
-            )
-            assert max_oob_rms >= 0.15, (
-                f"Expected residual filtered 30Hz+5500Hz signal >=0.15% RMS (proving burst played), got {max_oob_rms:.2f}%"
-            )
+            # Strip G's own attack ramp (WAV 3.00-3.25s) so pre_g spans silence + OOB + silence + 110ms F#m + silence
+            g_attack_idx = len(quiet_to_g) - 1
+            while g_attack_idx > 0 and quiet_to_g[g_attack_idx]["rms"] >= 0.4:
+                g_attack_idx -= 1
+            pre_g = quiet_to_g[: g_attack_idx + 1]
+            assert pre_g, "No pre-G frames captured between sticky C silence and G onset"
 
-            # (e) Brief 110ms loud accidental F#m blip (WAV 2.45-2.56s, < T=220ms) -> passes filter (>=4% RMS), 0 flickers!
-            blip_frames = [f for f in quiet_to_g if t_quiet + 1000.0 <= f["t"] <= t_quiet + 1650.0]
-            assert blip_frames, f"No frames captured in 110ms F#m blip window after t_quiet={t_quiet}ms"
+            # (e) Locate the 110ms loud accidental F#m blip (WAV 2.45-2.56s, < T=220ms) as the last >=2% burst before G
+            blip_end_idx = max((i for i, f in enumerate(pre_g) if f["rms"] >= 2.0), default=None)
+            assert blip_end_idx is not None, (
+                f"110ms loud F#m blip never reached >=2.0% RMS before G! "
+                f"peak={max((f['rms'] for f in pre_g), default=0):.2f}%"
+            )
+            blip_start_idx = blip_end_idx
+            while blip_start_idx > 0 and pre_g[blip_start_idx - 1]["rms"] >= 0.4:
+                blip_start_idx -= 1
+            blip_frames = pre_g[blip_start_idx : blip_end_idx + 1]
             max_blip_rms = max(f["rms"] for f in blip_frames)
             assert max_blip_rms >= 4.0, (
                 f"110ms loud F#m blip did not reach expected passband RMS >=4.0%! peak={max_blip_rms:.2f}%"
             )
 
-            # Zero flickers across the ENTIRE sticky span (silence + 30Hz/5500Hz + silence + 110ms F#m + silence + pre-T G)
+            # (c) Out-of-band 30 Hz + >=6000 Hz burst (WAV 1.55-2.15s, unfiltered 8.0% RMS) sits strictly before
+            # the F#m blip (separated by 300ms silence) -> must stay strongly attenuated (< 1.0% RMS, < 1.4% gate)!
+            t_blip_start = pre_g[blip_start_idx]["t"]
+            oob_frames = [f for f in pre_g[:blip_start_idx] if f["t"] <= t_blip_start - 100.0]
+            assert oob_frames, (
+                f"No frames captured in 30Hz+6000Hz window between t_quiet={t_quiet}ms and t_blip_start={t_blip_start}ms"
+            )
+            max_oob_rms = max(f["rms"] for f in oob_frames)
+            assert max_oob_rms < 1.0, (
+                f"Web Audio 48-4500 Hz 7-stage bandpass filter failed to strongly attenuate 30Hz+6000Hz (8% raw)! "
+                f"Observed peak RMS={max_oob_rms:.2f}%"
+            )
+            assert max_oob_rms >= 0.15, (
+                f"Expected residual filtered 30Hz+6000Hz signal >=0.15% RMS (proving burst played), got {max_oob_rms:.2f}%"
+            )
+
+            # Zero flickers across the ENTIRE sticky span (silence + 30Hz/6000Hz + silence + 110ms F#m + silence + pre-T G)
             non_c_flickers = [f for f in quiet_to_g if f["detected"] != "C"]
             bad_state = [f for f in quiet_to_g if f["state"] != "sticky"]
             key_flashes = [f for f in quiet_to_g if f["matchedKeys"] > 0 or f["extraKeys"] > 0]
@@ -236,15 +285,15 @@ class TestAntiFlickerFilter(E2ETestCase):
             )
             assert not bad_state, f"State left 'sticky' during out-of-band noise or 110ms F#m blip: {bad_state[:8]}"
             assert not key_flashes, (
-                f"Piano keys flashed Matched/Extra during 30Hz+5500Hz or 110ms F#m blip! "
+                f"Piano keys flashed Matched/Extra during 30Hz+6000Hz or 110ms F#m blip! "
                 f"count={len(key_flashes)}, first={key_flashes[:5]}"
             )
             assert not pill_flashes, (
-                f"Target note pills flashed .is-heard during 30Hz+5500Hz or 110ms F#m blip! "
+                f"Target note pills flashed .is-heard during 30Hz+6000Hz or 110ms F#m blip! "
                 f"count={len(pill_flashes)}, first={pill_flashes[:5]}"
             )
             assert not hold_creeps, (
-                f"Hold progress bar crept >0% during 30Hz+5500Hz or 110ms F#m blip! "
+                f"Hold progress bar crept >0% during 30Hz+6000Hz or 110ms F#m blip! "
                 f"count={len(hold_creeps)}, first={hold_creeps[:5]}"
             )
 

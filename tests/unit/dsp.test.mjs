@@ -95,37 +95,51 @@ describe('ChordDSP: PIANO_PROFILES, MIC_FILTER_SPEC & helpers', () => {
     assert.ok(PIANO_PROFILES.clp845.lowBassThreshRatio < PIANO_PROFILES.default.lowBassThreshRatio);
   });
 
-  it('exposes consistent 4th-order Butterworth MIC_FILTER_SPEC and Nyquist-clamped getMicFilterStages', () => {
-    assert.equal(MIC_FILTER_SPEC.highpassHz, 52);
-    assert.equal(MIC_FILTER_SPEC.lowpassHz, 3000);
+  it('exposes consistent 6th-order HPF / 8th-order LPF Butterworth MIC_FILTER_SPEC and Nyquist-clamped getMicFilterStages', () => {
+    assert.equal(MIC_FILTER_SPEC.highpassHz, 48);
+    assert.equal(MIC_FILTER_SPEC.lowpassHz, 4500);
+    assert.equal(MIC_FILTER_SPEC.highpassOrder, 6);
+    assert.equal(MIC_FILTER_SPEC.lowpassOrder, 8);
     assert.equal(MIC_FILTER_SPEC.lowpassNyquistRatio, 0.45);
-    assert.equal(MIC_FILTER_SPEC.butterworthQDb.length, 2);
-    assert.equal(MIC_FILTER_SPEC.butterworthQLin.length, 2);
+    assert.equal(MIC_FILTER_SPEC.highpassQDb.length, 3);
+    assert.equal(MIC_FILTER_SPEC.highpassQLin.length, 3);
+    assert.equal(MIC_FILTER_SPEC.lowpassQDb.length, 4);
+    assert.equal(MIC_FILTER_SPEC.lowpassQLin.length, 4);
 
-    // Check Q_dB = 20 * log10(Q_lin)
-    for (let i = 0; i < 2; i++) {
-      const computedDb = 20 * Math.log10(MIC_FILTER_SPEC.butterworthQLin[i]);
-      assert.ok(Math.abs(computedDb - MIC_FILTER_SPEC.butterworthQDb[i]) < 1e-4);
+    // Check Q_dB = 20 * log10(Q_lin) for all HPF & LPF biquad pairs
+    for (let i = 0; i < 3; i++) {
+      const computedDb = 20 * Math.log10(MIC_FILTER_SPEC.highpassQLin[i]);
+      assert.ok(Math.abs(computedDb - MIC_FILTER_SPEC.highpassQDb[i]) < 1e-4);
+    }
+    for (let i = 0; i < 4; i++) {
+      const computedDb = 20 * Math.log10(MIC_FILTER_SPEC.lowpassQLin[i]);
+      assert.ok(Math.abs(computedDb - MIC_FILTER_SPEC.lowpassQDb[i]) < 1e-4);
     }
 
-    // 48 kHz & 16 kHz & 8 kHz (0.45 * 8000 = 3600 > 3000 -> stays at 3000 Hz)
-    for (const sr of [48000, 16000, 8000]) {
+    // 48 kHz & 16 kHz (0.45 * 16000 = 7200 > 4500 -> stays at 4500 Hz)
+    for (const sr of [48000, 16000]) {
       const stages = getMicFilterStages(sr);
-      assert.equal(stages.length, 4);
-      assert.deepEqual(stages.map(s => s.type), ['highpass', 'highpass', 'lowpass', 'lowpass']);
-      assert.equal(stages[0].frequencyHz, 52);
-      assert.equal(stages[1].frequencyHz, 52);
-      assert.equal(stages[2].frequencyHz, 3000);
-      assert.equal(stages[3].frequencyHz, 3000);
+      assert.equal(stages.length, 7);
+      assert.deepEqual(stages.map(s => s.type), [
+        'highpass', 'highpass', 'highpass',
+        'lowpass', 'lowpass', 'lowpass', 'lowpass',
+      ]);
+      for (let i = 0; i < 3; i++) assert.equal(stages[i].frequencyHz, 48);
+      for (let i = 3; i < 7; i++) assert.equal(stages[i].frequencyHz, 4500);
     }
 
-    // Sub-6667 Hz sample rates clamp lowpass safely below Nyquist (sr * 0.45)
+    // 8 kHz & sub-10 kHz sample rates clamp lowpass safely below Nyquist (sr * 0.45)
+    const stages8k = getMicFilterStages(8000);
+    assert.equal(stages8k.length, 7);
+    assert.equal(stages8k[3].frequencyHz, 3600);
+    assert.equal(stages8k[6].frequencyHz, 3600);
+
     const stages6k = getMicFilterStages(6000);
-    assert.equal(stages6k[2].frequencyHz, 2700);
     assert.equal(stages6k[3].frequencyHz, 2700);
+    assert.equal(stages6k[6].frequencyHz, 2700);
 
     const stages4k = getMicFilterStages(4000);
-    assert.equal(stages4k[2].frequencyHz, 1800);
+    assert.equal(stages4k[3].frequencyHz, 1800);
 
     // Default / falsy sampleRate falls back to 48000
     assert.deepEqual(getMicFilterStages(), getMicFilterStages(48000));
@@ -380,6 +394,42 @@ describe('ChordDSP: Stage 4 foldChromaAndBass', () => {
     const folded = foldChromaAndBass(clean, -28, 'default');
     assert.equal(folded.lowestBassMidi, 36);
     assert.equal(folded.lowestBassPc, 0);
+  });
+
+  it('does not treat octave-5 C5(-30dB)-E5(-20dB)-G5(-20dB) or Bb4-D5-G5 as pure-high hammer thump', () => {
+    // C5 (72) at -30 dB, E5 (76) at -20 dB, G5 (79) at -20 dB -> E5 sits in MIDI 73-78
+    const c5Spectrum = makeSyntheticSpectrum([
+      { freqHz: midiToHz(72), peakDb: -30 },
+      { freqHz: midiToHz(76), peakDb: -20 },
+      { freqHz: midiToHz(79), peakDb: -20 },
+    ]);
+    // Bb4 (70) at -30 dB, D5 (74) at -20 dB, G5 (79) at -20 dB -> D5 sits in MIDI 73-78
+    const gmSpectrum = makeSyntheticSpectrum([
+      { freqHz: midiToHz(70), peakDb: -30 },
+      { freqHz: midiToHz(74), peakDb: -20 },
+      { freqHz: midiToHz(79), peakDb: -20 },
+    ]);
+
+    for (const profileId of ['default', 'clp845']) {
+      const cChroma = extractChroma(c5Spectrum, 48000, 16384, 440, profileId);
+      assert.equal(cChroma.isNoise, false);
+      assert.ok(
+        cChroma.chroma[0] >= 0.35,
+        `${profileId}: C5 (-30dB) must not be suppressed as hammer thump (got chroma[C]=${cChroma.chroma[0]})`
+      );
+      const cDet = detectChordFromChroma(cChroma, profileId);
+      assert.equal(cDet.best.chord.key, '0:', `${profileId}: C5-E5-G5 must detect C major, not Em`);
+      assert.ok(cDet.confidence >= 0.65, `${profileId}: expected strong C major confidence, got ${cDet.confidence}`);
+
+      const gmChroma = extractChroma(gmSpectrum, 48000, 16384, 440, profileId);
+      assert.equal(gmChroma.isNoise, false);
+      assert.ok(
+        gmChroma.chroma[10] >= 0.35,
+        `${profileId}: Bb4 (-30dB) must not be suppressed as hammer thump (got chroma[Bb]=${gmChroma.chroma[10]})`
+      );
+      const gmDet = detectChordFromChroma(gmChroma, profileId);
+      assert.equal(gmDet.best.chord.key, '7:m', `${profileId}: Bb4-D5-G5 must detect Gm, not G5`);
+    }
   });
 });
 

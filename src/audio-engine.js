@@ -8,7 +8,7 @@
 
   // ===========================================================================
   // WEB AUDIO ENGINE
-  // Mic 4th-order Butterworth bandpass (52–3000 Hz) + Gain + Analyser + Synth
+  // Mic 6th/8th-order Butterworth bandpass (48–4500 Hz) + Gain + Analyser + Synth
   // ===========================================================================
   class AudioEngine {
     constructor({ onMicEnded, onWakeLockChange } = {}) {
@@ -81,7 +81,7 @@
         this.micGainNode.connect(this.analyser);
       }
 
-      // 4th-order Butterworth bandpass filter chain on mic path ONLY (52–3000 Hz)
+      // 6th/8th-order Butterworth bandpass filter chain on mic path ONLY (48–4500 Hz)
       if (this.micFilters.length === 0) {
         const stages = DSP.getMicFilterStages(this.ctx.sampleRate);
         this.micFilters = stages.map((spec) => {

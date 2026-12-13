@@ -1,6 +1,6 @@
 'use strict';
 
-const CACHE_NAME = 'piano-chord-trainer-v5';
+const CACHE_NAME = 'piano-chord-trainer-v6';
 const CORE_ASSETS = [
   './',
   './index.html',
@@ -10,6 +10,7 @@ const CORE_ASSETS = [
   './styles/primitives.css',
   './styles/app.css',
   './src/theory.js',
+  './src/dsp-frontend.js',
   './src/dsp.js',
   './src/audio-engine.js',
   './src/session.js',

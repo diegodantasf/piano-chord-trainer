@@ -7,7 +7,7 @@ import {
   assertMatchesGolden,
 } from './harness.mjs';
 
-describe('Pipeline Stage 2: 16384-pt Blackman FFT, Crest Noise Gate & Parabolic Peaks', () => {
+describe('Pipeline Stage 2: Dual-Resolution FFT, 4-Band Median Crest Gate & A0-C8 Peaks', () => {
   const { data, peaksByClip } = evaluateStage2();
 
   for (const sc of SNAPSHOT_CASES) {

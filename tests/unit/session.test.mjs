@@ -269,6 +269,110 @@ describe('PracticeSession: Block vs Broken synchrony gating', () => {
     assert.equal(waitSnap.blockSyncState, 'waiting');
     assert.equal(waitSnap.holdPct, 0);
   });
+
+  it('latches verifiedBlockKey on synchronized match and clears it on wrong_bass so late bass recovery re-validates synchrony', () => {
+    const session = new PracticeSession();
+    session.loadSequence(parseSequenceString('G/B').chords, true, 0);
+    const settings = { playStyle: 'block', holdTimeMs: 320, strictness: 'exact', enforceSlash: true };
+
+    // Confirm synchronized G/B at 220ms (11 frames x 20ms) -> verifiedBlockKey latches to '7:'
+    let t = 0;
+    let snap = null;
+    for (let i = 0; i < 11; i++) {
+      snap = session.processFrame(makeChordFrame('7:', { nowMs: t, bassPc: 11, activePcs: [7, 11, 2] }), settings);
+      t += DT;
+    }
+    assert.equal(snap.isConfirmedLive, true);
+    assert.equal(snap.matchRes.match, true);
+    assert.equal(session.verifiedBlockKey, '7:');
+    assert.equal(session.holdAccumMs, 220);
+
+    // Lose slash bass (bassPc switches 11 -> 7, confirmed.key remains '7:'):
+    // must reset holdAccumMs AND clear verifiedBlockKey!
+    snap = session.processFrame(makeChordFrame('7:', { nowMs: t, bassPc: 7, activePcs: [7, 11, 2] }), settings);
+    t += DT;
+    assert.equal(snap.isConfirmedLive, true);
+    assert.equal(snap.matchRes.reason, 'wrong_bass');
+    assert.equal(session.holdAccumMs, 0);
+    assert.equal(session.verifiedBlockKey, null);
+
+    // Simulate a late rolled bass onset (spread = 300ms > 165ms) while confirmed stays live:
+    // because verifiedBlockKey was cleared, recovering bassPc=11 must re-run checkBlockSynchrony and reject!
+    session.onsetTracker.lastAttackMs[11] = session.onsetTracker.lastAttackMs[7] + 300;
+    snap = session.processFrame(makeChordFrame('7:', { nowMs: t, bassPc: 11, activePcs: [7, 11, 2] }), settings);
+    t += DT;
+    assert.equal(snap.matchRes.match, true);
+    assert.equal(snap.blockSyncState, 'rejected');
+    assert.equal(session.verifiedBlockKey, null);
+    assert.equal(snap.holdPct, 0);
+    assert.equal(session.completed, false);
+
+    // Clean silence gap + fresh synchronized re-strike re-latches verifiedBlockKey and completes G/B
+    ({ nextMs: t } = runFrames(session, 5, t, nowMs => makeSilentFrame(nowMs), settings));
+    for (let i = 0; i < 20 && !session.completed; i++) {
+      snap = session.processFrame(makeChordFrame('7:', { nowMs: t, bassPc: 11, activePcs: [7, 11, 2] }), settings);
+      t += DT;
+    }
+    assert.equal(session.completed, true);
+  });
+});
+
+describe('PracticeSession: 0.55x RMS sustain hysteresis', () => {
+  it('requires full activeGate to enter, holds live down to 0.55x activeGate while confirmed, and snaps back on drop', () => {
+    const activeGate = 0.020;
+    const settings = { playStyle: 'broken', holdTimeMs: 300, strictness: 'exact', enforceSlash: true };
+
+    const session = new PracticeSession();
+    session.loadSequence(parseSequenceString('F').chords, true, 0);
+
+    // Unconfirmed: 0.75x activeGate (0.015) must NOT enter live audio or confirm
+    let t = 0;
+    for (let i = 0; i < 15; i++) {
+      const snap = session.processFrame(makeChordFrame('5:', { nowMs: t, rms: 0.015, activeGate }), settings);
+      assert.equal(snap.hasLiveAudio, false);
+      assert.equal(snap.isConfirmedLive, false);
+      t += DT;
+    }
+    assert.equal(session.completed, false);
+
+    // Full strike >= activeGate (0.030) confirms F at 220ms (11 frames)
+    let snap = null;
+    for (let i = 0; i < 11; i++) {
+      snap = session.processFrame(makeChordFrame('5:', { nowMs: t, rms: 0.030, activeGate }), settings);
+      t += DT;
+    }
+    assert.equal(snap.isConfirmedLive, true);
+    assert.equal(session.completed, false);
+
+    // Fast-decaying high-piano tail at 0.60x activeGate (0.012 >= 0.55 * 0.020 = 0.011)
+    // must remain hasLiveAudio and smoothly finish the remaining 80ms hold to complete!
+    for (let i = 0; i < 5 && !session.completed; i++) {
+      snap = session.processFrame(makeChordFrame('5:', { nowMs: t, rms: 0.012, activeGate }), settings);
+      assert.equal(snap.hasLiveAudio, true);
+      t += DT;
+    }
+    assert.equal(session.completed, true);
+
+    // Dropping below 0.55x activeGate (0.010 < 0.011) drops live confirmation and snaps gate back to 1.0x
+    const dropSession = new PracticeSession();
+    dropSession.loadSequence(parseSequenceString('F').chords, true, 0);
+    let dt = 0;
+    for (let i = 0; i < 11; i++) {
+      dropSession.processFrame(makeChordFrame('5:', { nowMs: dt, rms: 0.030, activeGate }), settings);
+      dt += DT;
+    }
+    assert.equal(dropSession.gate.confirmed.key, '5:');
+
+    const dropSnap = dropSession.processFrame(makeChordFrame('5:', { nowMs: dt, rms: 0.010, activeGate }), settings);
+    dt += DT;
+    assert.equal(dropSnap.hasLiveAudio, false);
+    assert.equal(dropSnap.isConfirmedLive, false);
+
+    // Now back in unconfirmed state: 0.75x activeGate (0.015) must stay gated out
+    const reEntrySnap = dropSession.processFrame(makeChordFrame('5:', { nowMs: dt, rms: 0.015, activeGate }), settings);
+    assert.equal(reEntrySnap.hasLiveAudio, false);
+    assert.equal(reEntrySnap.isConfirmedLive, false);
+  });
 });
 
 describe('PracticeSession: consecutive identical chords (needReattack & reattackReady)', () => {

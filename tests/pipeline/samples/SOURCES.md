@@ -8,7 +8,7 @@ Generated deterministically by `build_samples.py` (`48 kHz`, 16-bit PCM mono WAV
    - Author: Alexander Holm
    - License: CC-BY 3.0
    - Upstream mirror: `https://github.com/sfzinstruments/SalamanderGrandPiano/tree/master/Samples`
-2. **University of Iowa Electronic Music Studios (MIS Piano)** — Real recorded **Steinway & Sons Model B Grand Piano** (`44.1 kHz 16-bit` lossless AIFF, chromatically sampled on every MIDI key with zero pitch-shifting).
+2. **University of Iowa Electronic Music Studios (MIS Piano)** — Real recorded **Steinway & Sons Model B Grand Piano** (`44.1 kHz 16-bit` lossless AIFF, chromatically sampled on every MIDI key with zero pitch-shifting; uses pitch-verified `Piano.ff.{F7,A7,C8}` in octave 7–8 because upstream `Piano.mf.{G7,A7,B7,C8}` are shifted ~1 semitone flat).
    - Author: Lawrence Fritts, University of Iowa Electronic Music Studios
    - License: Unrestricted / Public Domain (`may be downloaded and used for any projects without restrictions`)
    - Upstream URL: `https://theremin.music.uiowa.edu/mispiano.html`
@@ -25,6 +25,13 @@ Generated deterministically by `build_samples.py` (`48 kHz`, 16-bit PCM mono WAV
 | `06_yamaha_c5_temporal_blip_and_sticky.wav` | 5.6s | 0.0830 | Yamaha C5 temporal stress: block C (0.2-1.4s) -> silence -> noise+30Hz (1.9-2.38s) -> 110ms F blip (2.5s) -> 110ms F#4 stray (3.0s) -> block G (3.5-4.7s) | `eeef0303cebc496b` |
 | `07_yamaha_c5_arpeggio_c.wav` | 2.5s | 0.1444 | Yamaha C5 broken arpeggio C major: C3@0.2s, E3@0.5s, G3@0.8s, C4@1.1s sustaining to 2.3s | `026c721d8125e975` |
 | `08_yamaha_c5_clp845_progression.wav` | 5.4s | 0.1082 | Yamaha C5 C->G->Am->F progression with real sympathetic resonance + subtle 30Hz floor rumble | `94d6fb3c2acdbb29` |
+| `09_yamaha_c5_low_a0_major.wav` | 1.8s | 0.1554 | Yamaha C5 (Salamander v12) bottom-of-piano A major [A0,E1,A1,C#2] (27.5-69.3 Hz) | `88e8b0a51b540d55` |
+| `10_steinway_low_c1_phonemic_hp85.wav` | 1.8s | 0.1351 | Steinway Model B (UIowa MIS native) low C major [C1,G1,E2] + 85 Hz 2nd-order phone mic HPF (missing-fundamental sub-bass) | `2b466bfabdf1e500` |
+| `11_steinway_high_c6_triad.wav` | 1.8s | 0.0579 | Steinway Model B (UIowa MIS native) high C major [C6,E6,G6] (1047-1568 Hz, hammer-thump resistance) | `713c969d7a38dd28` |
+| `12_steinway_high_f7_c8_triad.wav` | 1.8s | 0.0441 | Steinway Model B (UIowa MIS ff pitch-verified) top-of-piano F major [F7,A7,C8] (2794-4186 Hz, +45c Railsback stretch & 180ms decay) | `332a102b29b8d274` |
+| `13_yamaha_c5_wide_5oct_g.wav` | 1.8s | 0.1465 | Yamaha C5 (Salamander v12) 5-octave wide G major: LH [G1,D2] + RH [B5,D6,G6] (wide-voicing + sustain-tail subset guard) | `cb0ea28f05aa6235` |
+| `14_steinway_wide_slash_g_b1.wav` | 1.8s | 0.1069 | Steinway Model B (UIowa MIS native) sub-C2 slash G/B: LH [B1] (61.7 Hz) + RH [G4,B4,D5] | `e60a0113e772fcfb` |
+| `15_steinway_single_c1_adversarial.wav` | 1.8s | 0.1795 | Steinway Model B (UIowa MIS native) isolated single note C1 (32.7 Hz, sub-C2 overtone single-note rejection) | `6164d07befe0477b` |
 
 ## Upstream Source File Checksums
 
@@ -54,3 +61,22 @@ Generated deterministically by `build_samples.py` (`48 kHz`, 16-bit PCM mono WAV
 | Salamander Grand Piano v3 (Yamaha C5 Concert Grand, 48 kHz 24-bit) | `A2v12.flac` | CC-BY 3.0 (Alexander Holm) | `f51451e0661c762b` |
 | Salamander Grand Piano v3 (Yamaha C5 Concert Grand, 48 kHz 24-bit) | `harmLA2.flac` | CC-BY 3.0 (Alexander Holm) | `c9dc35931473b477` |
 | Salamander Grand Piano v3 (Yamaha C5 Concert Grand, 48 kHz 24-bit) | `harmLF#3.flac` | CC-BY 3.0 (Alexander Holm) | `999d6eee587854f7` |
+| Salamander Grand Piano v3 (Yamaha C5 Concert Grand, 48 kHz 24-bit) | `A0v12.flac` | CC-BY 3.0 (Alexander Holm) | `25c3100c01a3ebfe` |
+| Salamander Grand Piano v3 (Yamaha C5 Concert Grand, 48 kHz 24-bit) | `D#1v12.flac` | CC-BY 3.0 (Alexander Holm) | `e241dd62bea0ac9e` |
+| Salamander Grand Piano v3 (Yamaha C5 Concert Grand, 48 kHz 24-bit) | `A1v12.flac` | CC-BY 3.0 (Alexander Holm) | `eebd4b102ae11018` |
+| University of Iowa MIS Piano (Steinway & Sons Model B, 44.1 kHz 16-bit) | `Piano.mf.C1.aiff` | Public Domain / Unrestricted (L. Fritts, UIowa EMS) | `e30425350189828d` |
+| University of Iowa MIS Piano (Steinway & Sons Model B, 44.1 kHz 16-bit) | `Piano.mf.G1.aiff` | Public Domain / Unrestricted (L. Fritts, UIowa EMS) | `e796e52a0bf27875` |
+| University of Iowa MIS Piano (Steinway & Sons Model B, 44.1 kHz 16-bit) | `Piano.mf.E2.aiff` | Public Domain / Unrestricted (L. Fritts, UIowa EMS) | `303393356166e70f` |
+| University of Iowa MIS Piano (Steinway & Sons Model B, 44.1 kHz 16-bit) | `Piano.mf.C6.aiff` | Public Domain / Unrestricted (L. Fritts, UIowa EMS) | `897480810c72f06e` |
+| University of Iowa MIS Piano (Steinway & Sons Model B, 44.1 kHz 16-bit) | `Piano.mf.G6.aiff` | Public Domain / Unrestricted (L. Fritts, UIowa EMS) | `4ba2516bd67b315b` |
+| University of Iowa MIS Piano (Steinway & Sons Model B, 44.1 kHz 16-bit) | `Piano.ff.F7.aiff` | Public Domain / Unrestricted (L. Fritts, UIowa EMS) | `8571c14ef2e98c81` |
+| University of Iowa MIS Piano (Steinway & Sons Model B, 44.1 kHz 16-bit) | `Piano.ff.A7.aiff` | Public Domain / Unrestricted (L. Fritts, UIowa EMS) | `83291a6b0a161d04` |
+| University of Iowa MIS Piano (Steinway & Sons Model B, 44.1 kHz 16-bit) | `Piano.ff.C8.aiff` | Public Domain / Unrestricted (L. Fritts, UIowa EMS) | `1aef3a8d865749e0` |
+| Salamander Grand Piano v3 (Yamaha C5 Concert Grand, 48 kHz 24-bit) | `F#1v12.flac` | CC-BY 3.0 (Alexander Holm) | `fe903a04b296bd7f` |
+| Salamander Grand Piano v3 (Yamaha C5 Concert Grand, 48 kHz 24-bit) | `D#2v12.flac` | CC-BY 3.0 (Alexander Holm) | `5bef947e86d4577b` |
+| Salamander Grand Piano v3 (Yamaha C5 Concert Grand, 48 kHz 24-bit) | `C6v12.flac` | CC-BY 3.0 (Alexander Holm) | `a3bd4d493607a668` |
+| Salamander Grand Piano v3 (Yamaha C5 Concert Grand, 48 kHz 24-bit) | `D#6v12.flac` | CC-BY 3.0 (Alexander Holm) | `d4e2b79976564ea6` |
+| Salamander Grand Piano v3 (Yamaha C5 Concert Grand, 48 kHz 24-bit) | `F#6v12.flac` | CC-BY 3.0 (Alexander Holm) | `cde3a16c0edacc9e` |
+| University of Iowa MIS Piano (Steinway & Sons Model B, 44.1 kHz 16-bit) | `Piano.mf.B1.aiff` | Public Domain / Unrestricted (L. Fritts, UIowa EMS) | `0cf73af35d8a96ef` |
+| University of Iowa MIS Piano (Steinway & Sons Model B, 44.1 kHz 16-bit) | `Piano.mf.B4.aiff` | Public Domain / Unrestricted (L. Fritts, UIowa EMS) | `9607371977074f8c` |
+| University of Iowa MIS Piano (Steinway & Sons Model B, 44.1 kHz 16-bit) | `Piano.mf.D5.aiff` | Public Domain / Unrestricted (L. Fritts, UIowa EMS) | `8ae26cd843c218e4` |
