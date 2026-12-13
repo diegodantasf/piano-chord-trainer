@@ -1,0 +1,20 @@
+{
+  "name": "Piano Chord Sequence Trainer",
+  "short_name": "Chord Trainer",
+  "description": "Real-time polyphonic piano chord sequence trainer powered by Web Audio FFT analysis.",
+  "id": "./",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "theme_color": "#0f172a",
+  "background_color": "#0f172a",
+  "icons": [
+    {
+      "src": "./icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

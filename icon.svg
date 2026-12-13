@@ -1,0 +1,30 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="Piano Chord Sequence Trainer">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#0f172a"/>
+      <stop offset="100%" stop-color="#1e293b"/>
+    </linearGradient>
+    <linearGradient id="accent" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#38bdf8"/>
+      <stop offset="100%" stop-color="#22c55e"/>
+    </linearGradient>
+  </defs>
+  <!-- Safe maskable background -->
+  <rect width="512" height="512" rx="112" fill="url(#bg)"/>
+  <!-- Outer subtle frame -->
+  <rect x="76" y="128" width="360" height="256" rx="28" fill="#0b1220" stroke="#334155" stroke-width="10"/>
+  <!-- 5 White piano keys (3 highlighted as a C Major triad: C, E, G) -->
+  <rect x="96" y="148" width="60" height="216" rx="10" fill="url(#accent)"/>
+  <rect x="161" y="148" width="60" height="216" rx="10" fill="#f8fafc"/>
+  <rect x="226" y="148" width="60" height="216" rx="10" fill="url(#accent)"/>
+  <rect x="291" y="148" width="60" height="216" rx="10" fill="#f8fafc"/>
+  <rect x="356" y="148" width="60" height="216" rx="10" fill="url(#accent)"/>
+  <!-- Black piano keys (C#, D#, F#) -->
+  <rect x="139" y="148" width="38" height="128" rx="8" fill="#0f172a" stroke="#1e293b" stroke-width="4"/>
+  <rect x="204" y="148" width="38" height="128" rx="8" fill="#0f172a" stroke="#1e293b" stroke-width="4"/>
+  <rect x="334" y="148" width="38" height="128" rx="8" fill="#0f172a" stroke="#1e293b" stroke-width="4"/>
+  <!-- Chord note dots on highlighted keys -->
+  <circle cx="126" cy="326" r="12" fill="#0f172a"/>
+  <circle cx="256" cy="326" r="12" fill="#0f172a"/>
+  <circle cx="386" cy="326" r="12" fill="#0f172a"/>
+</svg>
