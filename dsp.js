@@ -1,111 +1,55 @@
 (function (rootScope) {
   'use strict';
 
-  // ===========================================================================
-  // 1. MUSIC THEORY, CHORD PARSER & CATALOG
-  // ===========================================================================
-  const SHARP_NAMES = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
-  const FLAT_NAMES  = ['C', 'Db', 'D', 'Eb', 'E', 'F', 'Gb', 'G', 'Ab', 'A', 'Bb', 'B'];
-
-  const NOTE_TO_PC = {
-    'C': 0, 'B#': 0,
-    'C#': 1, 'DB': 1,
-    'D': 2,
-    'D#': 3, 'EB': 3,
-    'E': 4, 'FB': 4,
-    'F': 5, 'E#': 5,
-    'F#': 6, 'GB': 6,
-    'G': 7,
-    'G#': 8, 'AB': 8,
-    'A': 9,
-    'A#': 10, 'BB': 10,
-    'B': 11, 'CB': 11
-  };
-
-  const CHORD_TYPES = [
-    { id: '',     label: '',     desc: 'Major',            intervals: [0, 4, 7],     parsimony: 0.000 },
-    { id: 'm',    label: 'm',    desc: 'Minor',            intervals: [0, 3, 7],     parsimony: 0.000 },
-    { id: '7',    label: '7',    desc: 'Dominant 7th',     intervals: [0, 4, 7, 10], parsimony: 0.012 },
-    { id: 'maj7', label: 'maj7', desc: 'Major 7th',        intervals: [0, 4, 7, 11], parsimony: 0.012 },
-    { id: 'm7',   label: 'm7',   desc: 'Minor 7th',        intervals: [0, 3, 7, 10], parsimony: 0.012 },
-    { id: 'sus4', label: 'sus4', desc: 'Suspended 4th',    intervals: [0, 5, 7],     parsimony: 0.018 },
-    { id: 'sus2', label: 'sus2', desc: 'Suspended 2nd',    intervals: [0, 2, 7],     parsimony: 0.018 },
-    { id: 'dim',  label: 'dim',  desc: 'Diminished',       intervals: [0, 3, 6],     parsimony: 0.018 },
-    { id: 'aug',  label: 'aug',  desc: 'Augmented',        intervals: [0, 4, 8],     parsimony: 0.022 },
-    { id: 'dim7', label: 'dim7', desc: 'Diminished 7th',   intervals: [0, 3, 6, 9],  parsimony: 0.022 },
-    { id: 'm7b5', label: 'm7b5', desc: 'Half-Diminished',  intervals: [0, 3, 6, 10], parsimony: 0.022 },
-    { id: 'add9', label: 'add9', desc: 'Major Add 9',      intervals: [0, 4, 7, 2],  parsimony: 0.028 },
-    { id: '6',    label: '6',    desc: 'Major 6th',        intervals: [0, 4, 7, 9],  parsimony: 0.032 },
-    { id: 'm6',   label: 'm6',   desc: 'Minor 6th',        intervals: [0, 3, 7, 9],  parsimony: 0.032 },
-    { id: '5',    label: '5',    desc: 'Power Chord',      intervals: [0, 7],        parsimony: 0.045 },
-  ];
-
-  const QUALITY_ALIASES = {
-    '': '', 'maj': '', 'major': '', 'M': '',
-    'm': 'm', 'min': 'm', 'minor': 'm', '-': 'm',
-    '7': '7', 'dom7': '7',
-    'maj7': 'maj7', 'M7': 'maj7', 'Δ7': 'maj7', 'Δ': 'maj7',
-    'm7': 'm7', 'min7': 'm7', '-7': 'm7',
-    'sus4': 'sus4', 'sus': 'sus4',
-    'sus2': 'sus2',
-    'dim': 'dim', '°': 'dim', 'o': 'dim',
-    'dim7': 'dim7', '°7': 'dim7', 'o7': 'dim7',
-    'm7b5': 'm7b5', 'ø': 'm7b5', 'ø7': 'm7b5', 'min7b5': 'm7b5',
-    'aug': 'aug', '+': 'aug',
-    'add9': 'add9', 'add2': 'add9',
-    '6': '6', 'maj6': '6',
-    'm6': 'm6', 'min6': 'm6',
-    '5': '5',
-  };
-
-  const CHORD_TYPE_MAP = new Map(CHORD_TYPES.map(t => [t.id, t]));
-
-  const CATALOG = [];
-  for (let root = 0; root < 12; root++) {
-    for (const type of CHORD_TYPES) {
-      const pitchClasses = type.intervals.map(i => (root + i) % 12);
-      const pcSet = new Set(pitchClasses);
-      const template = new Float32Array(12);
-      for (let idx = 0; idx < pitchClasses.length; idx++) {
-        template[pitchClasses[idx]] = idx === 0 ? 1.08 : 1.0;
-      }
-      let norm = 0;
-      for (let i = 0; i < 12; i++) norm += template[i] * template[i];
-      norm = Math.sqrt(norm);
-      for (let i = 0; i < 12; i++) template[i] /= norm;
-
-      CATALOG.push({
-        key: `${root}:${type.id}`,
-        root,
-        typeId: type.id,
-        label: type.label,
-        desc: type.desc,
-        intervals: type.intervals,
-        pitchClasses,
-        pcSet,
-        template,
-        parsimony: type.parsimony,
-      });
-    }
+  const Theory = (rootScope && rootScope.ChordTheory)
+    || (typeof require === 'function' ? require('./theory.js') : null);
+  if (!Theory) {
+    throw new Error('ChordTheory module must be loaded before dsp.js.');
   }
 
-  const PRESETS = [
-    { id: 'pop-c',    name: 'Pop (I–V–vi–IV)',   seq: 'C G Am F' },
-    { id: 'canon-c',  name: 'Canon in C (8)',    seq: 'C G Am Em F C F G' },
-    { id: 'doowop',   name: '50s Doo-Wop',       seq: 'C Am F G' },
-    { id: 'jazz-c',   name: 'Jazz ii–V–I (C)',   seq: 'Dm7 G7 Cmaj7' },
-    { id: 'jazz-bb',  name: 'Jazz ii–V–I (Bb)',  seq: 'Cm7 F7 Bbmaj7' },
-    { id: 'minor-a',  name: 'Minor Ballad (Am)', seq: 'Am F C G' },
-    { id: 'circle',   name: 'Circle of 5ths',    seq: 'C F Bdim Em Am Dm G C' },
-    { id: 'blues-c',  name: 'Piano Blues (C)',   seq: 'C7 F7 C7 G7 F7 C7' },
-    { id: 'slash',    name: 'Slash Bass Walk',   seq: 'C G/B Am G F C/E Dm7 G7' },
-    { id: 'pop-g',    name: 'Pop (Key of G)',    seq: 'G D Em C' },
-    { id: 'sus-res',  name: 'Sus Resolutions',   seq: 'Csus4 C Gsus4 G Dsus2 D Am' },
-  ];
+  const { CATALOG } = Theory;
+
+  const MIN_MIDI = 36; // C2
+  const MAX_MIDI = 96; // C7
 
   // ===========================================================================
-  // 2. PIANO ACOUSTIC PROFILES (Default & Yamaha Clavinova CLP-845)
+  // 1. MIC BANDPASS FILTER SPEC, PIANO PROFILES & TIMING CONSTANTS
   // ===========================================================================
+  // W3C Web Audio BiquadFilterNode uses dB for highpass/lowpass Q:
+  // Q_dB = 20 * log10(Q_lin). 4th-order Butterworth pairs:
+  //   Stage 1: Q_lin = 0.54119610 -> -5.33290 dB
+  //   Stage 2: Q_lin = 1.30656296 -> +2.32260 dB
+  const MIC_FILTER_SPEC = {
+    highpassHz: 52,
+    lowpassHz: 3000,
+    lowpassNyquistRatio: 0.45,
+    butterworthQDb: [-5.33290, 2.32260],
+    butterworthQLin: [0.54119610, 1.30656296],
+  };
+
+  function getMicFilterStages(sampleRate = 48000) {
+    const sr = sampleRate || 48000;
+    const hpHz = MIC_FILTER_SPEC.highpassHz;
+    const lpHz = Math.min(MIC_FILTER_SPEC.lowpassHz, Math.floor(sr * MIC_FILTER_SPEC.lowpassNyquistRatio));
+    const [qDb1, qDb2] = MIC_FILTER_SPEC.butterworthQDb;
+    const [qLin1, qLin2] = MIC_FILTER_SPEC.butterworthQLin;
+    return [
+      { type: 'highpass', frequencyHz: hpHz, qDb: qDb1, qLin: qLin1 },
+      { type: 'highpass', frequencyHz: hpHz, qDb: qDb2, qLin: qLin2 },
+      { type: 'lowpass',  frequencyHz: lpHz, qDb: qDb1, qLin: qLin1 },
+      { type: 'lowpass',  frequencyHz: lpHz, qDb: qDb2, qLin: qLin2 },
+    ];
+  }
+
+  const TIMING_DEFAULTS = {
+    CHORD_CONFIRM_MS: 220,
+    CONFIRM_MIN_CONFIDENCE: 0.50,
+    SUSTAIN_MIN_CONFIDENCE: 0.42,
+    LIVE_GLITCH_GRACE_MS: 80,
+    BLOCK_WINDOW_MS: 165,
+    MISPLAY_HOLD_MS: 120,
+  };
+
   const PIANO_PROFILES = {
     default: {
       id: 'default',
@@ -115,11 +59,12 @@
       maxFreqHz: 2600,
       dynamicRangeDb: 40,
       maxDevSemitones: 0.42,
-      harmGate: 0.06,
-      h2Assist: 0,
+      harmGate: 0.04,
+      h2Assist: 0.85,
+      h2AssistCap: 0.68,
       h2Sub: 0,
       h3SubMid: 0.48,
-      h3SubUpper: 0.48,
+      h3SubUpper: 0.78,
       h3UpperMidi: 72,
       h4Sub: 0,
       h5Sub: 0.22,
@@ -146,9 +91,10 @@
       minFreqHz: 55,
       maxFreqHz: 2800,
       dynamicRangeDb: 44,
-      maxDevSemitones: 0.33,
+      maxDevSemitones: 0.38,
       harmGate: 0.04,
       h2Assist: 1.25,
+      h2AssistCap: 0.78,
       h2Sub: 0.16,
       h3SubMid: 0.56,
       h3SubUpper: 0.94,
@@ -173,103 +119,6 @@
     },
   };
 
-  function formatPc(pc, preferFlats) {
-    return preferFlats ? FLAT_NAMES[pc] : SHARP_NAMES[pc];
-  }
-
-  function parseChordToken(rawToken) {
-    const token = rawToken.trim();
-    if (!token) return null;
-    const m = token.match(/^([A-Ga-g])([#b]?)(.*?)(?:\/([A-Ga-g][#b]?))?$/);
-    if (!m) return null;
-    const rootStr = m[1].toUpperCase() + m[2];
-    const rootPc = NOTE_TO_PC[rootStr.toUpperCase()];
-    if (rootPc === undefined) return null;
-
-    const rawQual = m[3] || '';
-    const mappedTypeId = QUALITY_ALIASES[rawQual] !== undefined
-      ? QUALITY_ALIASES[rawQual]
-      : QUALITY_ALIASES[rawQual.toLowerCase()];
-    if (mappedTypeId === undefined) return null;
-
-    let slashBassPc = null;
-    let slashLabel = '';
-    let bStr = '';
-    if (m[4]) {
-      bStr = m[4][0].toUpperCase() + (m[4][1] || '');
-      const bPc = NOTE_TO_PC[bStr.toUpperCase()];
-      if (bPc === undefined) return null;
-      slashBassPc = bPc;
-      slashLabel = '/' + bStr;
-    }
-
-    const type = CHORD_TYPE_MAP.get(mappedTypeId);
-    const preferFlats = m[2] === 'b' || bStr.includes('b');
-    const displayName = rootStr + type.label + slashLabel;
-
-    const pitchClasses = type.intervals.map(i => (rootPc + i) % 12);
-    const pcSet = new Set(pitchClasses);
-    if (slashBassPc !== null) pcSet.add(slashBassPc);
-
-    return {
-      displayName,
-      root: rootPc,
-      typeId: type.id,
-      desc: `${rootStr} ${type.desc}${slashBassPc !== null ? ` (over ${bStr})` : ''}`,
-      intervals: type.intervals,
-      pitchClasses,
-      pcSet,
-      slashBassPc,
-      preferFlats,
-    };
-  }
-
-  function parseSequenceString(str) {
-    const cleaned = str.replace(/[→➔➜>|,;]+/g, ' ').trim();
-    if (!cleaned) return { chords: [], invalid: ['Enter at least one chord (e.g. C G Am F).'] };
-    const tokens = cleaned.split(/\s+/);
-    const chords = [];
-    const invalid = [];
-    for (const tok of tokens) {
-      const parsed = parseChordToken(tok);
-      if (parsed) chords.push(parsed);
-      else invalid.push(tok);
-    }
-    return { chords, invalid };
-  }
-
-  // Build suggested MIDI voicing on our C3 (48) .. E5 (76) piano keyboard
-  function getSuggestedPianoMidis(chord, inversion = 0) {
-    const baseRoot = 60 + chord.root;
-    let notes = chord.intervals.map(iv => baseRoot + iv);
-    if (notes[0] >= 67) notes = notes.map(n => n - 12);
-    const inv = inversion % notes.length;
-    for (let i = 0; i < inv; i++) {
-      notes.push(notes.shift() + 12);
-    }
-    while (notes[notes.length - 1] > 76) notes = notes.map(n => n - 12);
-    while (notes[0] < 48) notes = notes.map(n => n + 12);
-
-    let bassMidi = null;
-    if (chord.slashBassPc !== null) {
-      bassMidi = 48 + chord.slashBassPc;
-      if (bassMidi >= notes[0]) {
-        const shiftedUp = notes.map(n => n + 12);
-        if (shiftedUp[shiftedUp.length - 1] <= 76 && bassMidi < shiftedUp[0]) {
-          notes = shiftedUp;
-        } else {
-          notes = notes.map(n => (n <= bassMidi ? n + 12 : n)).sort((a, b) => a - b);
-        }
-      }
-      notes = [bassMidi, ...notes.filter(n => n !== bassMidi)];
-    }
-    return { midis: notes, bassMidi };
-  }
-
-  // ===========================================================================
-  // 3. REAL-TIME DSP CHORD RECOGNITION ENGINE
-  //    Parabolic FFT Spectral Peak Picking + MIDI Overtone/VRM Attenuation
-  // ===========================================================================
   function chooseFftSize(sampleRate) {
     return sampleRate && sampleRate <= 24000 ? 8192 : 16384;
   }
@@ -283,41 +132,53 @@
     return Math.sqrt(sumSq / Math.max(1, N - start));
   }
 
-  function extractChroma(freqDb, sampleRate, fftSize, a4Hz, profileId = 'default') {
+  // ===========================================================================
+  // 2. STAGE 2: SPECTRAL CREST NOISE GATE & PARABOLIC FFT PEAK PICKING
+  // ===========================================================================
+  function computeSpectralPeaks(freqDb, sampleRate, fftSize, a4Hz, profileId = 'default') {
     const p = PIANO_PROFILES[profileId] || PIANO_PROFILES.default;
     const binHz = sampleRate / fftSize;
     const minBin = Math.max(2, Math.floor(p.minFreqHz / binHz));
     const maxBin = Math.min(freqDb.length - 2, Math.ceil(p.maxFreqHz / binHz));
 
     let maxDb = -120;
+    let peakK = minBin;
     let sumDb = 0;
     let binCount = 0;
     for (let k = minBin; k <= maxBin; k++) {
       const v = freqDb[k];
-      if (v > maxDb) maxDb = v;
-      sumDb += Math.max(-100, v);
+      if (Number.isFinite(v) && v > maxDb) {
+        maxDb = v;
+        peakK = k;
+      }
+      sumDb += Math.max(-115, Number.isFinite(v) ? v : -115);
       binCount++;
     }
 
-    // Spectral tonality / crest gate: reject broadband room noise, clunks & speech
-    const crestDb = binCount > 0 ? maxDb - sumDb / binCount : 0;
-    if (maxDb > -65 && crestDb < 17.5) {
-      return {
-        chroma: new Float32Array(12),
-        chromaL2: new Float32Array(12),
-        rawPcEnergy: new Float32Array(12),
-        lowestBassPc: -1,
-        lowestBassMidi: -1,
-        activeMidis: new Set(),
-        maxDb,
-        isNoise: true,
-      };
+    // Global crest + local spectral prominence gate rejects both white and 1/f pink/HVAC noise
+    const meanDb = binCount > 0 ? sumDb / binCount : -115;
+    const crestDb = binCount > 0 ? maxDb - meanDb : 0;
+
+    const locLo = Math.max(minBin, peakK - 36);
+    const locHi = Math.min(maxBin, peakK + 36);
+    let localSum = 0;
+    let localCount = 0;
+    for (let k = locLo; k <= locHi; k++) {
+      if (Math.abs(k - peakK) <= 4) continue;
+      const v = freqDb[k];
+      localSum += Math.max(-115, Number.isFinite(v) ? v : -115);
+      localCount++;
+    }
+    const localMeanDb = localCount > 0 ? localSum / localCount : meanDb;
+    const localCrestDb = binCount > 0 ? maxDb - localMeanDb : 0;
+
+    const isNoise = (maxDb < -88) || (crestDb < 17.5) || (localCrestDb < 15.0);
+    const noteAmp = new Float32Array(MAX_MIDI + 1);
+    if (isNoise) {
+      return { noteAmp, maxDb, meanDb, crestDb, localCrestDb, isNoise: true };
     }
 
     const floorDb = Math.max(-92, maxDb - p.dynamicRangeDb);
-    const MIN_MIDI = 36; // C2
-    const MAX_MIDI = 96; // C7
-    const noteAmp = new Float32Array(MAX_MIDI + 1);
     const devScale = 2 * p.maxDevSemitones;
 
     for (let k = minBin; k <= maxBin; k++) {
@@ -347,17 +208,28 @@
       }
     }
 
-    // MIDI-level harmonic & VRM sympathetic resonance de-emphasis
-    // (reads pre-subtraction noteAmp for H2 strike-point dip assist and H3 protection)
+    return { noteAmp, maxDb, meanDb, crestDb, localCrestDb, isNoise: false };
+  }
+
+  // ===========================================================================
+  // 3. STAGE 3: MIDI-LEVEL HARMONIC & VRM SYMPATHETIC RESONANCE DE-EMPHASIS
+  // ===========================================================================
+  function attenuateHarmonics(noteAmp, profileId = 'default') {
+    const p = PIANO_PROFILES[profileId] || PIANO_PROFILES.default;
     const cleanAmp = new Float32Array(noteAmp);
+    const assistCap = p.h2AssistCap || 0.72;
+
     for (let m = MIN_MIDI; m <= 76; m++) {
       const f0 = cleanAmp[m];
-      if (f0 < p.harmGate) continue;
-
+      const rawF0 = noteAmp[m];
       const h2 = m + 12 <= MAX_MIDI ? noteAmp[m + 12] : 0;
-      const src = (p.h2Assist > 0 && h2 > f0)
-        ? Math.min(Math.max(f0, h2 * p.h2Assist), Math.max(f0, 0.50))
-        : f0;
+      const h2Assisted = p.h2Assist > 0 && m <= 59 && rawF0 >= 0.015 && h2 >= 0.35;
+      if (f0 < p.harmGate && !h2Assisted) continue;
+
+      const effF0 = Math.max(f0, h2Assisted ? rawF0 : 0);
+      const src = (p.h2Assist > 0 && h2 > effF0)
+        ? Math.min(Math.max(effF0, h2 * p.h2Assist), Math.max(effF0, assistCap))
+        : effF0;
 
       if (p.h2Sub > 0 && m + 12 <= MAX_MIDI) {
         cleanAmp[m + 12] = Math.max(0, cleanAmp[m + 12] - f0 * p.h2Sub);
@@ -398,10 +270,18 @@
       }
     }
 
-    // Power compression + register weighting + unnormalized raw per-PC energy for onset tracking
+    return cleanAmp;
+  }
+
+  // ===========================================================================
+  // 4. STAGE 4: OCTAVE FOLDING, CHROMA NORMALIZATION & BASS DETECTION
+  // ===========================================================================
+  function foldChromaAndBass(cleanAmp, maxDb, profileId = 'default') {
+    const p = PIANO_PROFILES[profileId] || PIANO_PROFILES.default;
     const absScale = Math.pow(10, maxDb / 20);
     const noteEnergy = new Float32Array(MAX_MIDI + 1);
     const rawPcEnergy = new Float32Array(12);
+
     for (let m = MIN_MIDI; m <= p.foldMaxMidi; m++) {
       const a = cleanAmp[m];
       if (a > p.minNoteAmp) {
@@ -418,7 +298,6 @@
       }
     }
 
-    // Fold across octaves using max + octaveRestWeight * rest
     const pcMax = new Float32Array(12);
     const pcSum = new Float32Array(12);
     for (let m = MIN_MIDI; m <= p.foldMaxMidi; m++) {
@@ -438,8 +317,8 @@
 
     const chromaNorm = new Float32Array(12);
     const chromaL2 = new Float32Array(12);
-    let l2 = 0;
     if (maxChroma > 1e-6) {
+      let l2 = 0;
       for (let pc = 0; pc < 12; pc++) {
         chromaNorm[pc] = chroma[pc] / maxChroma;
         l2 += chroma[pc] * chroma[pc];
@@ -448,7 +327,7 @@
       for (let pc = 0; pc < 12; pc++) chromaL2[pc] = chroma[pc] / l2;
     }
 
-    // Lowest genuine bass fundamental (C2..G4)
+    // Lowest genuine bass fundamental (C2..G4), with H2-confirmed acoustic bass support <= C3
     let bassPeak = 0;
     for (let m = MIN_MIDI; m <= 67; m++) {
       if (noteEnergy[m] > bassPeak) bassPeak = noteEnergy[m];
@@ -458,7 +337,11 @@
     if (bassPeak > 0.1) {
       for (let m = MIN_MIDI; m <= 67; m++) {
         const threshRatio = m <= 44 ? p.lowBassThreshRatio : 0.35;
-        if (noteEnergy[m] >= bassPeak * threshRatio) {
+        const h2Confirmed = m <= 48
+          && cleanAmp[m] >= 0.035
+          && noteEnergy[m] >= bassPeak * 0.09
+          && noteEnergy[m + 12] >= bassPeak * 0.35;
+        if (noteEnergy[m] >= bassPeak * threshRatio || h2Confirmed) {
           lowestBassPc = m % 12;
           lowestBassMidi = m;
           break;
@@ -466,7 +349,7 @@
       }
     }
 
-    // Active MIDI notes for live piano keyboard highlight
+    // Active MIDI notes for confirmed piano keyboard highlight
     const activeMidis = new Set();
     let maxNoteE = 0;
     for (let m = MIN_MIDI; m <= 84; m++) if (noteEnergy[m] > maxNoteE) maxNoteE = noteEnergy[m];
@@ -488,6 +371,36 @@
     };
   }
 
+  // Composed Stages 2 -> 3 -> 4 entry point
+  function extractChroma(freqDb, sampleRate, fftSize, a4Hz, profileId = 'default') {
+    const peaks = computeSpectralPeaks(freqDb, sampleRate, fftSize, a4Hz, profileId);
+    if (peaks.isNoise) {
+      return {
+        chroma: new Float32Array(12),
+        chromaL2: new Float32Array(12),
+        rawPcEnergy: new Float32Array(12),
+        lowestBassPc: -1,
+        lowestBassMidi: -1,
+        activeMidis: new Set(),
+        maxDb: peaks.maxDb,
+        meanDb: peaks.meanDb,
+        crestDb: peaks.crestDb,
+        localCrestDb: peaks.localCrestDb,
+        isNoise: true,
+      };
+    }
+
+    const cleanAmp = attenuateHarmonics(peaks.noteAmp, profileId);
+    const folded = foldChromaAndBass(cleanAmp, peaks.maxDb, profileId);
+    folded.meanDb = peaks.meanDb;
+    folded.crestDb = peaks.crestDb;
+    folded.localCrestDb = peaks.localCrestDb;
+    return folded;
+  }
+
+  // ===========================================================================
+  // 5. STAGE 5: CHORD TEMPLATE SCORING & TARGET MATCHING
+  // ===========================================================================
   function detectChordFromChroma(chromaRes, profileId = 'default') {
     if (!chromaRes || chromaRes.isNoise) {
       return { best: null, second: null, confidence: 0, isSingleNote: false, isNoise: true };
@@ -573,7 +486,9 @@
   }
 
   function chordMatchesTarget(detected, target, lowestBassPc, strictness, enforceSlash) {
-    if (!detected || !detected.best || detected.confidence < 0.44) return { match: false, reason: 'low_conf' };
+    if (!detected || !detected.best || detected.confidence < TIMING_DEFAULTS.SUSTAIN_MIN_CONFIDENCE) {
+      return { match: false, reason: 'low_conf' };
+    }
     const det = detected.best.chord;
 
     let qualityMatch = false;
@@ -606,7 +521,7 @@
   }
 
   // ===========================================================================
-  // 4. BLOCK-CHORD ONSET SYNCHRONY TRACKER (UNNORMALIZED PER-PC ENERGY)
+  // 6. STAGE 6: BLOCK-CHORD ONSET TRACKER & SCHMITT-TRIGGER STABILITY GATE
   // ===========================================================================
   function createOnsetTracker() {
     const tr = {
@@ -670,7 +585,7 @@
         if (strong) {
           tr.active[pc] = 1;
           tr.lastAttackMs[pc] = nowMs;
-          tr.attackLockUntilMs[pc] = nowMs + 220;
+          tr.attackLockUntilMs[pc] = nowMs + 340;
           tr.baseline[pc] = e;
           tr.trough[pc] = e;
         } else {
@@ -706,7 +621,7 @@
             (e - tr.baseline[pc]) >= absOnsetFloor * 0.85;
           if (jumpedFromTrough || jumpedFromBase) {
             tr.lastAttackMs[pc] = nowMs;
-            tr.attackLockUntilMs[pc] = nowMs + 220;
+            tr.attackLockUntilMs[pc] = nowMs + 340;
             tr.baseline[pc] = e;
             tr.trough[pc] = e;
           } else {
@@ -721,7 +636,7 @@
     }
   }
 
-  function checkBlockSynchrony(tr, pitchClasses, blockWindowMs = 165, prevBlockChord = null) {
+  function checkBlockSynchrony(tr, pitchClasses, blockWindowMs = TIMING_DEFAULTS.BLOCK_WINDOW_MS, prevBlockChord = null) {
     if (!tr || !pitchClasses || pitchClasses.length === 0) {
       return { isBlock: false, spreadMs: Infinity, missingOnset: true };
     }
@@ -767,22 +682,122 @@
     return { isBlock: false, spreadMs, missingOnset: false };
   }
 
-  const ChordDSP = {
-    SHARP_NAMES,
-    FLAT_NAMES,
-    NOTE_TO_PC,
-    CHORD_TYPES,
-    QUALITY_ALIASES,
-    CHORD_TYPE_MAP,
-    CATALOG,
-    PRESETS,
+  class ChordStabilityGate {
+    constructor(config = {}) {
+      this.confirmMs = config.confirmMs ?? TIMING_DEFAULTS.CHORD_CONFIRM_MS;
+      this.confirmMinConfidence = config.confirmMinConfidence ?? TIMING_DEFAULTS.CONFIRM_MIN_CONFIDENCE;
+      this.sustainMinConfidence = config.sustainMinConfidence ?? TIMING_DEFAULTS.SUSTAIN_MIN_CONFIDENCE;
+      this.liveGlitchGraceMs = config.liveGlitchGraceMs ?? TIMING_DEFAULTS.LIVE_GLITCH_GRACE_MS;
+      this.reset({ clearSticky: true });
+    }
+
+    reset({ clearSticky = false } = {}) {
+      this.candidateKey = null;
+      this.candidateMs = 0;
+      this.confirmed = null;
+      this.glitchMs = 0;
+      this.singleNoteMs = 0;
+      if (clearSticky) this.lastRecognized = null;
+    }
+
+    _trackCandidate(key, dtMs) {
+      if (this.candidateKey === key) this.candidateMs += dtMs;
+      else { this.candidateKey = key; this.candidateMs = dtMs; }
+    }
+
+    _promote(key, chord, confidence, chromaRes, detection) {
+      const bassPc = chromaRes ? chromaRes.lowestBassPc : -1;
+      const bassMidi = chromaRes ? chromaRes.lowestBassMidi : -1;
+      const activeMidis = chromaRes && chromaRes.activeMidis ? new Set(chromaRes.activeMidis) : new Set();
+      this.confirmed = { key, chord, confidence, bassPc, bassMidi, activeMidis, detection };
+      this.lastRecognized = { key, chord, confidence, bassPc, bassMidi };
+      this.glitchMs = 0;
+    }
+
+    _snapshot(inGlitchGrace, justConfirmed, effectiveConfirmMs) {
+      return {
+        isConfirmedLive: Boolean(this.confirmed),
+        inGlitchGrace,
+        justConfirmed,
+        confirmed: this.confirmed,
+        candidateMs: this.candidateMs,
+        effectiveConfirmMs,
+        lastRecognized: this.lastRecognized,
+        isConfirmedSingleNote: !this.confirmed && this.singleNoteMs >= effectiveConfirmMs,
+      };
+    }
+
+    update(detection, chromaRes, { hasLiveAudio, dtMs = 16.67, holdTimeMs = 300 } = {}) {
+      const effectiveConfirmMs = Math.min(this.confirmMs, holdTimeMs);
+
+      // Silence / below RMS gate immediately drops live confirmation so sticky mode
+      // stays calm with zero phantom live keys or note pills.
+      if (!hasLiveAudio) {
+        this.reset({ clearSticky: false });
+        return this._snapshot(false, false, effectiveConfirmMs);
+      }
+
+      this.singleNoteMs = (detection && detection.isSingleNote) ? this.singleNoteMs + dtMs : 0;
+
+      const rawChord = (detection && !detection.isSingleNote && !detection.isNoise && detection.best)
+        ? detection.best.chord
+        : null;
+      const rawKey = rawChord ? rawChord.key : null;
+      const rawConf = detection ? detection.confidence : 0;
+
+      let justConfirmed = false;
+      let inGlitchGrace = false;
+
+      if (this.confirmed) {
+        if (rawKey === this.confirmed.key && rawConf >= this.sustainMinConfidence) {
+          this._trackCandidate(rawKey, dtMs);
+          this._promote(rawKey, rawChord, rawConf, chromaRes, detection);
+        } else {
+          if (rawKey && rawConf >= this.confirmMinConfidence) {
+            this._trackCandidate(rawKey, dtMs);
+          } else {
+            this.candidateKey = null;
+            this.candidateMs = 0;
+          }
+          this.glitchMs += dtMs;
+          if (rawKey && rawConf >= this.confirmMinConfidence && this.candidateMs >= effectiveConfirmMs) {
+            this._promote(rawKey, rawChord, rawConf, chromaRes, detection);
+            justConfirmed = true;
+          } else if (this.glitchMs > this.liveGlitchGraceMs) {
+            this.confirmed = null;
+            this.glitchMs = 0;
+          } else {
+            inGlitchGrace = true;
+          }
+        }
+      } else {
+        this.glitchMs = 0;
+        if (rawKey && rawConf >= this.confirmMinConfidence) {
+          this._trackCandidate(rawKey, dtMs);
+          if (this.candidateMs >= effectiveConfirmMs) {
+            this._promote(rawKey, rawChord, rawConf, chromaRes, detection);
+            justConfirmed = true;
+          }
+        } else {
+          this.candidateKey = null;
+          this.candidateMs = 0;
+        }
+      }
+
+      return this._snapshot(inGlitchGrace, justConfirmed, effectiveConfirmMs);
+    }
+  }
+
+  const ChordDSP = Object.assign({}, Theory, {
+    MIC_FILTER_SPEC,
+    getMicFilterStages,
+    TIMING_DEFAULTS,
     PIANO_PROFILES,
-    formatPc,
-    parseChordToken,
-    parseSequenceString,
-    getSuggestedPianoMidis,
     chooseFftSize,
     computeWindowRms,
+    computeSpectralPeaks,
+    attenuateHarmonics,
+    foldChromaAndBass,
     extractChroma,
     detectChordFromChroma,
     chordMatchesTarget,
@@ -790,7 +805,8 @@
     resetOnsetTracker,
     updateOnsetTracker,
     checkBlockSynchrony,
-  };
+    ChordStabilityGate,
+  });
 
   if (typeof module !== 'undefined' && module.exports) {
     module.exports = ChordDSP;
@@ -798,4 +814,4 @@
   if (rootScope) {
     rootScope.ChordDSP = ChordDSP;
   }
-})(typeof window !== 'undefined' ? window : (typeof globalThis !== 'undefined' ? globalThis : this));
+})(typeof globalThis !== 'undefined' ? globalThis : (typeof window !== 'undefined' ? window : this));
