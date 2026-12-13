@@ -9,6 +9,7 @@
   const {
     SHARP_NAMES,
     PRESETS,
+    PIANO_PROFILES,
     formatPc,
     parseChordToken,
     parseSequenceString,
@@ -18,9 +19,16 @@
     extractChroma,
     detectChordFromChroma,
     chordMatchesTarget,
+    createOnsetTracker,
+    resetOnsetTracker,
+    updateOnsetTracker,
+    checkBlockSynchrony,
   } = DSP;
 
   const STORAGE_KEY = 'piano_chord_trainer_prefs_v1';
+  const BLOCK_WINDOW_MS = 165;
+  const STABILITY_DEBOUNCE_MS = 100;
+  const STICKY_MIN_CONFIDENCE = 0.44;
 
   // ===========================================================================
   // 1. APPLICATION STATE
@@ -36,7 +44,9 @@
     lapCount: 1,
     inversion: 0,
 
-    // Settings
+    // Persisted settings
+    pianoProfile: 'default', // 'default' | 'clp845'
+    playStyle: 'block',      // 'block' | 'free'
     holdTimeMs: 300,
     micGain: 1.0,
     gateRms: 0.014,
@@ -45,10 +55,10 @@
     selectedDeviceId: '',
     strictness: 'exact',
     enforceSlash: true,
-    theme: 'auto', // 'auto' | 'dark' | 'light'
-    pianoRange: 'auto', // 'auto' | 'low' | 'mid' | 'high' | 'full'
+    theme: 'auto',           // 'auto' | 'dark' | 'light'
+    pianoRange: 'auto',      // 'auto' | 'low' | 'mid' | 'high' | 'full'
 
-    // Timing & Progress
+    // Timing, progress & detection tracking
     sessionStartMs: null,
     stepStartMs: null,
     stepTimes: [],
@@ -64,6 +74,14 @@
     peakRmsSinceAdvance: 0,
     micMuteUntilMs: 0,
 
+    // Block-chord onset tracker & sticky anti-flicker state
+    onsetTracker: createOnsetTracker(),
+    activeBlockChord: null,
+    blockSyncState: 'ok',    // 'ok' | 'rejected' | 'waiting'
+    chordCandidateKey: null,
+    chordCandidateMs: 0,
+    lastRecognized: null,    // { key, chord, confidence, bassPc, bassMidi }
+
     // Live audio snapshot
     smoothChroma: new Float32Array(12),
     activeMidis: new Set(),
@@ -72,7 +90,7 @@
     lastLowestBassPc: -1,
     lastLowestBassMidi: -1,
 
-    // Audio objects
+    // Audio graph
     audioCtx: null,
     analyser: null,
     silentSink: null,
@@ -88,8 +106,10 @@
     // Screen Wake Lock
     wakeLock: null,
 
-    // Piano SVG layout cache
+    // Cached dynamic DOM elements (avoid 60fps queries)
     pianoBoundsKey: '',
+    targetNotePills: [],
+    activeStepMiniBar: null,
 
     // Metronome
     metroOn: false,
@@ -102,11 +122,11 @@
   // 2. DOM REFERENCES
   // ===========================================================================
   const el = {
-    statusBadge: document.getElementById('statusBadge'),
     statusDot: document.getElementById('statusDot'),
     statusBadgeText: document.getElementById('statusBadgeText'),
-    modeMicBtn: document.getElementById('modeMicBtn'),
-    modeSynthBtn: document.getElementById('modeSynthBtn'),
+    presetSelect: document.getElementById('presetSelect'),
+    quickSetupBtn: document.getElementById('quickSetupBtn'),
+    quickSetupText: document.getElementById('quickSetupText'),
     toggleAudioBtn: document.getElementById('toggleAudioBtn'),
     toggleAudioText: document.getElementById('toggleAudioText'),
     settingsToggleBtn: document.getElementById('settingsToggleBtn'),
@@ -117,6 +137,18 @@
     micAlertBody: document.getElementById('micAlertBody'),
     dismissMicAlert: document.getElementById('dismissMicAlert'),
     switchSynthFromAlert: document.getElementById('switchSynthFromAlert'),
+
+    modeMicBtn: document.getElementById('modeMicBtn'),
+    modeSynthBtn: document.getElementById('modeSynthBtn'),
+    pianoProfileSelect: document.getElementById('pianoProfileSelect'),
+    playStyleSelect: document.getElementById('playStyleSelect'),
+    customSeqForm: document.getElementById('customSeqForm'),
+    customSeqInput: document.getElementById('customSeqInput'),
+    parseErrorMsg: document.getElementById('parseErrorMsg'),
+    loopToggle: document.getElementById('loopToggle'),
+    metroToggleBtn: document.getElementById('metroToggleBtn'),
+    metroBeatDot: document.getElementById('metroBeatDot'),
+    bpmSelect: document.getElementById('bpmSelect'),
 
     holdTimeRange: document.getElementById('holdTimeRange'),
     holdTimeReadout: document.getElementById('holdTimeReadout'),
@@ -134,19 +166,10 @@
     lowSampleRateWarn: document.getElementById('lowSampleRateWarn'),
     audioTelemetryReadout: document.getElementById('audioTelemetryReadout'),
 
-    presetSelect: document.getElementById('presetSelect'),
-    customSeqForm: document.getElementById('customSeqForm'),
-    customSeqInput: document.getElementById('customSeqInput'),
-    parseErrorMsg: document.getElementById('parseErrorMsg'),
-    loopToggle: document.getElementById('loopToggle'),
-    metroToggleBtn: document.getElementById('metroToggleBtn'),
-    metroBeatDot: document.getElementById('metroBeatDot'),
-    bpmSelect: document.getElementById('bpmSelect'),
-    resetSeqBtn: document.getElementById('resetSeqBtn'),
-
     progressSummary: document.getElementById('progressSummary'),
     lapBadge: document.getElementById('lapBadge'),
     timerReadout: document.getElementById('timerReadout'),
+    resetSeqBtn: document.getElementById('resetSeqBtn'),
     skipChordBtn: document.getElementById('skipChordBtn'),
     sequenceRail: document.getElementById('sequenceRail'),
     completionBanner: document.getElementById('completionBanner'),
@@ -161,6 +184,7 @@
     cycleInversionBtn: document.getElementById('cycleInversionBtn'),
     inversionLabel: document.getElementById('inversionLabel'),
 
+    detectorPanel: document.getElementById('detectorPanel'),
     detectedChordName: document.getElementById('detectedChordName'),
     detectedBassReadout: document.getElementById('detectedBassReadout'),
     matchStatusPill: document.getElementById('matchStatusPill'),
@@ -168,14 +192,14 @@
     confidenceReadout: document.getElementById('confidenceReadout'),
     holdProgressBar: document.getElementById('holdProgressBar'),
 
-    pianoRangeTitle: document.getElementById('pianoRangeTitle'),
     pianoRangeSelect: document.getElementById('pianoRangeSelect'),
     pianoFrame: document.getElementById('pianoFrame'),
     pianoSvg: document.getElementById('pianoSvg'),
-    pianoHintText: document.getElementById('pianoHintText'),
     synthControlsBar: document.getElementById('synthControlsBar'),
     synthChordPads: document.getElementById('synthChordPads'),
 
+    chromaToggleBtn: document.getElementById('chromaToggleBtn'),
+    chromaBody: document.getElementById('chromaBody'),
     levelMeterFill: document.getElementById('levelMeterFill'),
     levelGateMarker: document.getElementById('levelGateMarker'),
     rmsReadout: document.getElementById('rmsReadout'),
@@ -183,17 +207,25 @@
   };
 
   // ===========================================================================
-  // 3. PREFERENCES & CACHED THEME COLORS
+  // 3. PREFERENCES, THEME & HELPERS
   // ===========================================================================
   const themeColors = {
-    border: '#1e2c44',
-    muted: '#94a3b8',
-    fg: '#f8fafc',
-    primary: '#38bdf8',
-    success: '#22c55e',
+    border: 'rgba(255,255,255,0.09)',
+    muted: '#9ca3af',
+    fg: '#f5f5f4',
+    primary: '#5b9cf6',
+    success: '#34d399',
     warning: '#f59e0b',
-    secondary: '#1e293b',
+    secondary: '#262a34',
   };
+
+  function midiOctave(midi) {
+    return Math.floor(midi / 12) - 1;
+  }
+
+  function clampPref(val, min, max, fallback) {
+    return typeof val === 'number' && val >= min && val <= max ? val : fallback;
+  }
 
   function readCssVar(name, fallback) {
     const val = getComputedStyle(document.documentElement).getPropertyValue(name).trim();
@@ -201,22 +233,25 @@
   }
 
   function refreshThemeColors() {
-    themeColors.border = readCssVar('--card-border', '#1e2c44');
-    themeColors.muted = readCssVar('--muted-foreground', '#94a3b8');
-    themeColors.fg = readCssVar('--foreground', '#f8fafc');
-    themeColors.primary = readCssVar('--primary', '#38bdf8');
-    themeColors.success = readCssVar('--success', '#22c55e');
+    themeColors.border = readCssVar('--border', 'rgba(255,255,255,0.09)');
+    themeColors.muted = readCssVar('--muted-foreground', '#9ca3af');
+    themeColors.fg = readCssVar('--foreground', '#f5f5f4');
+    themeColors.primary = readCssVar('--primary', '#5b9cf6');
+    themeColors.success = readCssVar('--success', '#34d399');
     themeColors.warning = readCssVar('--warning', '#f59e0b');
-    themeColors.secondary = readCssVar('--secondary', '#1e293b');
+    themeColors.secondary = readCssVar('--secondary', '#262a34');
+  }
+
+  function resolveTheme(theme) {
+    if (theme === 'dark' || theme === 'light') return theme;
+    return (window.matchMedia && window.matchMedia('(prefers-color-scheme: light)').matches)
+      ? 'light'
+      : 'dark';
   }
 
   function applyTheme(theme) {
     state.theme = theme === 'dark' || theme === 'light' ? theme : 'auto';
-    if (state.theme === 'auto') {
-      document.documentElement.removeAttribute('data-theme');
-    } else {
-      document.documentElement.setAttribute('data-theme', state.theme);
-    }
+    document.documentElement.setAttribute('data-theme', resolveTheme(state.theme));
     el.themeSelect.value = state.theme;
     refreshThemeColors();
     drawChromagram();
@@ -227,33 +262,21 @@
       const raw = localStorage.getItem(STORAGE_KEY);
       if (!raw) return;
       const saved = JSON.parse(raw);
-      if (typeof saved.holdTimeMs === 'number' && saved.holdTimeMs >= 150 && saved.holdTimeMs <= 750) {
-        state.holdTimeMs = saved.holdTimeMs;
+      if (saved.pianoProfile && PIANO_PROFILES[saved.pianoProfile]) {
+        state.pianoProfile = saved.pianoProfile;
       }
-      if (typeof saved.micGain === 'number' && saved.micGain >= 0.5 && saved.micGain <= 6.0) {
-        state.micGain = saved.micGain;
+      if (saved.playStyle === 'block' || saved.playStyle === 'free') {
+        state.playStyle = saved.playStyle;
       }
-      if (typeof saved.gateRms === 'number' && saved.gateRms >= 0.004 && saved.gateRms <= 0.06) {
-        state.gateRms = saved.gateRms;
-      }
-      if (typeof saved.a4Hz === 'number' && saved.a4Hz >= 432 && saved.a4Hz <= 446) {
-        state.a4Hz = saved.a4Hz;
-      }
-      if (typeof saved.rawAudio === 'boolean') {
-        state.rawAudio = saved.rawAudio;
-      }
-      if (saved.strictness === 'exact' || saved.strictness === 'relaxed') {
-        state.strictness = saved.strictness;
-      }
-      if (typeof saved.enforceSlash === 'boolean') {
-        state.enforceSlash = saved.enforceSlash;
-      }
-      if (saved.theme === 'auto' || saved.theme === 'dark' || saved.theme === 'light') {
-        state.theme = saved.theme;
-      }
-      if (['auto', 'low', 'mid', 'high', 'full'].includes(saved.pianoRange)) {
-        state.pianoRange = saved.pianoRange;
-      }
+      state.holdTimeMs = clampPref(saved.holdTimeMs, 150, 750, state.holdTimeMs);
+      state.micGain = clampPref(saved.micGain, 0.5, 6.0, state.micGain);
+      state.gateRms = clampPref(saved.gateRms, 0.004, 0.06, state.gateRms);
+      state.a4Hz = clampPref(saved.a4Hz, 432, 446, state.a4Hz);
+      if (typeof saved.rawAudio === 'boolean') state.rawAudio = saved.rawAudio;
+      if (saved.strictness === 'exact' || saved.strictness === 'relaxed') state.strictness = saved.strictness;
+      if (typeof saved.enforceSlash === 'boolean') state.enforceSlash = saved.enforceSlash;
+      if (saved.theme === 'auto' || saved.theme === 'dark' || saved.theme === 'light') state.theme = saved.theme;
+      if (['auto', 'low', 'mid', 'high', 'full'].includes(saved.pianoRange)) state.pianoRange = saved.pianoRange;
     } catch {
       // Storage may be disabled in private browsing; ignore gracefully.
     }
@@ -262,6 +285,8 @@
   function savePreferences() {
     try {
       localStorage.setItem(STORAGE_KEY, JSON.stringify({
+        pianoProfile: state.pianoProfile,
+        playStyle: state.playStyle,
         holdTimeMs: state.holdTimeMs,
         micGain: state.micGain,
         gateRms: state.gateRms,
@@ -281,7 +306,25 @@
     return `${val.toFixed(2).replace(/\.00$/, '.0').replace(/(\.\d)0$/, '$1')}×`;
   }
 
+  function getActiveGate() {
+    return state.mode === 'synth' ? 0.004 : state.gateRms;
+  }
+
+  function updateGateMarker() {
+    el.levelGateMarker.style.left = Math.min(98, (getActiveGate() / 0.12) * 100).toFixed(1) + '%';
+  }
+
+  function updateQuickSetupSummary() {
+    const profile = PIANO_PROFILES[state.pianoProfile] || PIANO_PROFILES.default;
+    const styleLabel = state.playStyle === 'block' ? 'Block' : 'Broken';
+    const parts = [profile.shortLabel, styleLabel];
+    if (state.mode === 'synth') parts.push('Synth');
+    el.quickSetupText.textContent = parts.join(' · ');
+  }
+
   function syncSettingsInputs() {
+    el.pianoProfileSelect.value = state.pianoProfile;
+    el.playStyleSelect.value = state.playStyle;
     el.holdTimeRange.value = String(state.holdTimeMs);
     el.holdTimeReadout.textContent = `${state.holdTimeMs} ms`;
     el.micGainRange.value = String(state.micGain);
@@ -289,7 +332,6 @@
     const gatePct = state.gateRms * 100;
     el.gateRange.value = gatePct.toFixed(1);
     el.gateReadout.textContent = `${gatePct.toFixed(1)}%`;
-    el.levelGateMarker.style.left = Math.min(98, (state.gateRms / 0.12) * 100).toFixed(1) + '%';
     el.a4Range.value = String(state.a4Hz);
     el.a4Readout.textContent = `${state.a4Hz} Hz`;
     el.rawAudioChk.checked = state.rawAudio;
@@ -297,6 +339,43 @@
     el.enforceSlashChk.checked = state.enforceSlash;
     el.themeSelect.value = state.theme;
     el.pianoRangeSelect.value = state.pianoRange;
+    updateGateMarker();
+    updateQuickSetupSummary();
+  }
+
+  function setSettingsOpen(open) {
+    el.settingsPanel.classList.toggle('hidden', !open);
+    el.settingsToggleBtn.setAttribute('aria-expanded', String(open));
+    el.quickSetupBtn.setAttribute('aria-expanded', String(open));
+    el.settingsToggleBtn.classList.toggle('is-active', open);
+    el.quickSetupBtn.classList.toggle('is-active', open);
+    if (open) refreshAudioDevices();
+  }
+
+  function resetStepTracking({ clearSticky = false, resetOnsets = false } = {}) {
+    state.holdAccumMs = 0;
+    state.lastWrongKey = null;
+    state.prevCompletedKey = null;
+    state.wrongCandidateKey = null;
+    state.wrongCandidateMs = 0;
+    state.needReattack = false;
+    state.reattackReady = false;
+    state.blockSyncState = 'ok';
+    state.chordCandidateKey = null;
+    state.chordCandidateMs = 0;
+
+    if (clearSticky || resetOnsets) {
+      state.activeBlockChord = null;
+    }
+    if (clearSticky) {
+      state.lastRecognized = null;
+      state.lastDetection = null;
+      state.lastLowestBassPc = -1;
+      state.lastLowestBassMidi = -1;
+    }
+    if (resetOnsets) {
+      resetOnsetTracker(state.onsetTracker);
+    }
   }
 
   // ===========================================================================
@@ -311,25 +390,22 @@
     const sr = state.audioCtx.sampleRate;
     const srKhz = (sr / 1000).toFixed(1);
     const fft = state.analyser.fftSize;
-    const parts = [`${srKhz} kHz`, `${fft}-pt FFT`];
+    const profile = PIANO_PROFILES[state.pianoProfile] || PIANO_PROFILES.default;
+    const parts = [`${srKhz} kHz`, `${fft}-pt FFT`, profile.shortLabel];
     if (state.mode === 'mic' && state.running) {
       parts.push(state.rawAudio ? 'Raw mic' : 'Browser DSP');
     }
     if (state.wakeLock) {
-      parts.push('Screen awake');
+      parts.push('Awake');
     }
     el.audioTelemetryReadout.textContent = parts.join(' · ');
 
-    if (state.running && state.mode === 'mic' && sr <= 16000) {
-      el.lowSampleRateWarn.classList.remove('hidden');
-    } else {
-      el.lowSampleRateWarn.classList.add('hidden');
-    }
+    const isLowSr = state.running && state.mode === 'mic' && sr <= 16000;
+    el.lowSampleRateWarn.classList.toggle('hidden', !isLowSr);
   }
 
   async function acquireWakeLock() {
-    if (!('wakeLock' in navigator) || !state.running || document.hidden) return;
-    if (state.wakeLock) return;
+    if (!('wakeLock' in navigator) || !state.running || document.hidden || state.wakeLock) return;
     try {
       const sentinel = await navigator.wakeLock.request('screen');
       if (!state.running) {
@@ -417,37 +493,38 @@
     const audio = rawAudio
       ? { echoCancellation: false, noiseSuppression: false, autoGainControl: false }
       : {};
-    if (deviceId) {
-      audio.deviceId = { exact: deviceId };
-    }
+    if (deviceId) audio.deviceId = { exact: deviceId };
     return Object.keys(audio).length > 0 ? { audio } : { audio: true };
   }
 
   async function requestMicStream() {
-    const primary = buildMicConstraints(state.rawAudio, state.selectedDeviceId);
-    try {
-      return await navigator.mediaDevices.getUserMedia(primary);
-    } catch (err) {
-      const name = err && err.name ? err.name : '';
-      // If a previously selected device disappeared, retry on default device
-      if (state.selectedDeviceId && (name === 'OverconstrainedError' || name === 'NotFoundError' || name === 'TypeError')) {
-        state.selectedDeviceId = '';
-        el.micDeviceSelect.value = '';
-        try {
-          return await navigator.mediaDevices.getUserMedia(buildMicConstraints(state.rawAudio, ''));
-        } catch (err2) {
-          const name2 = err2 && err2.name ? err2.name : '';
-          if (name2 === 'OverconstrainedError' || name2 === 'TypeError') {
-            return await navigator.mediaDevices.getUserMedia({ audio: true });
-          }
-          throw err2;
-        }
-      }
-      if (name === 'OverconstrainedError' || name === 'TypeError') {
-        return await navigator.mediaDevices.getUserMedia({ audio: true });
-      }
-      throw err;
+    const candidates = [{ constraints: buildMicConstraints(state.rawAudio, state.selectedDeviceId), clearDev: false }];
+    if (state.selectedDeviceId) {
+      candidates.push({ constraints: buildMicConstraints(state.rawAudio, ''), clearDev: true });
     }
+    if (state.rawAudio || state.selectedDeviceId) {
+      candidates.push({ constraints: { audio: true }, clearDev: Boolean(state.selectedDeviceId) });
+    }
+
+    let lastErr = null;
+    for (let i = 0; i < candidates.length; i++) {
+      const { constraints, clearDev } = candidates[i];
+      try {
+        const stream = await navigator.mediaDevices.getUserMedia(constraints);
+        if (clearDev) {
+          state.selectedDeviceId = '';
+          el.micDeviceSelect.value = '';
+        }
+        return stream;
+      } catch (err) {
+        lastErr = err;
+        const name = err && err.name ? err.name : '';
+        const retryable = name === 'OverconstrainedError' || name === 'TypeError' ||
+          (i === 0 && Boolean(state.selectedDeviceId) && name === 'NotFoundError');
+        if (!retryable) throw err;
+      }
+    }
+    throw lastErr;
   }
 
   async function refreshAudioDevices() {
@@ -505,55 +582,60 @@
           stopListening();
           showMicError(
             'Microphone stream interrupted',
-            'Your device paused or disconnected the microphone (e.g., incoming call, another app, or headset switch). Tap Start Listening to resume.'
+            'Your device paused or disconnected the microphone (e.g., incoming call, another app, or headset switch). Tap Listen to resume.'
           );
         }
       });
     });
   }
 
-  function classifyMicError(err, proto, isLocalFileUri, isSecure) {
-    const errName = err && err.name ? err.name : 'Error';
-    const errMsg = err && err.message ? err.message : String(err || '');
+  function handleMicFailure(err = null) {
+    const proto = window.location.protocol;
+    const isLocalFileUri = proto === 'content:' || proto === 'file:';
+    const isSecure = window.isSecureContext !== false;
+    const errName = err && err.name ? err.name : '';
+    const errMsg = err && err.message ? err.message : '';
 
     if (isLocalFileUri) {
-      return {
-        title: `Microphone blocked on ${proto}// local file URL`,
-        body: `Chrome Mobile blocks live microphone access when opening HTML files directly via ${proto}// (${errName}). Open this app from your GitHub Pages HTTPS URL (or http://localhost) for live microphone access, or use Test Piano mode below.`,
-      };
+      showMicError(
+        `Microphone blocked on ${proto}// local file URL`,
+        `Chrome Mobile blocks live microphone access when opening HTML files directly via ${proto}//${errName ? ` (${errName})` : ''}. Open this app from your GitHub Pages HTTPS URL (or http://localhost) for live microphone access, or use Test Piano mode below.`
+      );
+    } else if (!isSecure) {
+      showMicError(
+        'HTTPS required for live microphone access',
+        `Browsers only allow microphone capture on HTTPS pages (such as GitHub Pages) or http://localhost — plain HTTP (${window.location.origin}) is blocked. Open over HTTPS or use Test Piano mode below.`
+      );
+    } else if (!err) {
+      showMicError(
+        'Microphone API unavailable in this browser',
+        'This browser context does not expose navigator.mediaDevices.getUserMedia. Switch to Test Piano mode below to test live FFT chord detection.'
+      );
+    } else if (errName === 'NotAllowedError' || errName === 'SecurityError') {
+      showMicError(
+        'Microphone permission denied',
+        `Browser returned ${errName}. Tap the site settings / lock icon in Chrome's address bar to allow Microphone for this page (and check Chrome's Android Microphone permission), then tap Listen again.`
+      );
+    } else if (errName === 'NotFoundError' || errName === 'DevicesNotFoundError') {
+      showMicError(
+        'No microphone detected',
+        'No audio input device was found. Connect or enable a microphone, or switch to Test Piano mode below.'
+      );
+    } else if (errName === 'NotReadableError' || errName === 'AbortError') {
+      showMicError(
+        'Microphone is busy or unavailable',
+        `Another app or phone call may be using the microphone (${errName}). Close other audio apps and tap Listen again.`
+      );
+    } else {
+      showMicError(
+        'Microphone access failed',
+        `Browser returned ${errName || 'Error'}: ${errMsg || String(err)}. Try again or switch to Test Piano mode below.`
+      );
     }
-    if (!isSecure) {
-      return {
-        title: 'HTTPS required for live microphone access',
-        body: `Browsers only allow microphone capture on HTTPS pages (such as GitHub Pages) or http://localhost — plain HTTP (${window.location.origin}) is blocked. Open over HTTPS or use Test Piano mode below.`,
-      };
-    }
-    if (errName === 'NotAllowedError' || errName === 'SecurityError') {
-      return {
-        title: 'Microphone permission denied',
-        body: `Browser returned ${errName}. Tap the site settings / lock icon in Chrome's address bar to allow Microphone for this page (and check that Chrome has Microphone permission in Android Settings), then tap Start Listening again.`,
-      };
-    }
-    if (errName === 'NotFoundError' || errName === 'DevicesNotFoundError') {
-      return {
-        title: 'No microphone detected',
-        body: 'No audio input device was found. Connect or enable a microphone, or switch to Test Piano mode below.',
-      };
-    }
-    if (errName === 'NotReadableError' || errName === 'AbortError') {
-      return {
-        title: 'Microphone is busy or unavailable',
-        body: `Another app or phone call may be using the microphone (${errName}). Close other audio apps and tap Start Listening again.`,
-      };
-    }
-    return {
-      title: 'Microphone access failed',
-      body: `Browser returned ${errName}: ${errMsg}. Try again or switch to Test Piano mode below.`,
-    };
   }
 
-  // Play realistic multi-harmonic acoustic piano note via Web Audio.
-  // When routeToAnalyser is true (Test Piano mode), the exact same FFT detector analyzes this audio!
+  // Play multi-harmonic acoustic piano note via Web Audio.
+  // When routeToAnalyser is true (Test Piano mode), the exact same FFT detector analyzes this audio.
   function triggerPianoNote(midi, durationSec = 1.25, routeToAnalyser = false, velocity = 0.22) {
     const ctx = ensureAudioContext();
     if (ctx.state === 'suspended') ctx.resume().catch(() => {});
@@ -620,25 +702,23 @@
       activePadVoices = [];
       return;
     }
-    for (const v of activePadVoices) {
-      releaseVoiceSmoothly(v, 0.045);
-    }
+    for (const v of activePadVoices) releaseVoiceSmoothly(v, 0.045);
     activePadVoices = [];
   }
 
   function playPreviewChord(chord, routeToAnalyser = false, durationSec = 1.35) {
     if (routeToAnalyser) fadeOutPadVoices();
     const { midis } = getSuggestedPianoMidis(chord, state.inversion);
-    // If mic is live and this is a speaker reference preview, briefly pause mic detection so speakers don't self-match
     if (!routeToAnalyser && state.running && state.mode === 'mic') {
       state.micMuteUntilMs = performance.now() + durationSec * 1000 + 250;
     }
+    const staggerMs = routeToAnalyser ? 4 : 18;
     const created = [];
     midis.forEach((m, i) => {
       const timerId = setTimeout(() => {
         const voice = triggerPianoNote(m, durationSec, routeToAnalyser, 0.26 / Math.sqrt(midis.length));
         if (routeToAnalyser) created.push(voice);
-      }, i * 18);
+      }, i * staggerMs);
       if (routeToAnalyser) pendingPadTimers.push(timerId);
     });
     if (routeToAnalyser) activePadVoices = created;
@@ -647,35 +727,15 @@
   async function startListening() {
     const seqId = ++state.startSeqId;
 
-    // Synchronously create & unlock AudioContext inside user gesture BEFORE any await!
+    // Synchronously create & unlock AudioContext inside user gesture BEFORE any await
     const ctx = ensureAudioContext();
     const resumePromise = ctx.state === 'suspended' ? ctx.resume().catch(() => {}) : Promise.resolve();
 
     if (state.mode === 'mic') {
-      const proto = window.location.protocol;
-      const isLocalFileUri = proto === 'content:' || proto === 'file:';
-      const isSecure = window.isSecureContext !== false;
-
       if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
-        if (isLocalFileUri) {
-          showMicError(
-            `Microphone blocked on ${proto}// local file URL`,
-            `Chrome Mobile blocks live microphone access when opening HTML files directly via ${proto}//. Open this app from your GitHub Pages HTTPS URL (or http://localhost) for live microphone access, or use Test Piano mode below.`
-          );
-        } else if (!isSecure) {
-          showMicError(
-            'HTTPS required for live microphone access',
-            `Browsers require HTTPS (such as GitHub Pages) or http://localhost to expose the Microphone API — plain HTTP (${window.location.origin}) is blocked. Open over HTTPS or use Test Piano mode below.`
-          );
-        } else {
-          showMicError(
-            'Microphone API unavailable in this browser',
-            'This browser context does not expose navigator.mediaDevices.getUserMedia. Switch to Test Piano mode below to test live FFT chord detection.'
-          );
-        }
+        handleMicFailure(null);
         return;
       }
-
       try {
         const stream = await requestMicStream();
         if (seqId !== state.startSeqId) {
@@ -683,7 +743,7 @@
           return;
         }
         await resumePromise;
-        // Android Chrome permission modal can suspend AudioContext — resume again post-prompt!
+        // Android Chrome permission modal can suspend AudioContext — resume post-prompt
         if (ctx.state !== 'running') {
           try { await ctx.resume(); } catch {}
         }
@@ -692,13 +752,11 @@
         refreshAudioDevices();
       } catch (err) {
         if (seqId !== state.startSeqId) return;
-        const info = classifyMicError(err, proto, isLocalFileUri, isSecure);
-        showMicError(info.title, info.body);
+        handleMicFailure(err);
         return;
       }
     } else {
       hideMicError();
-      // Start Synth mode immediately without awaiting, while ensuring resume runs cleanly
       resumePromise.then(() => {
         if (ctx.state !== 'running') ctx.resume().catch(() => {});
       });
@@ -736,11 +794,8 @@
       refreshAudioDevices();
     } catch (err) {
       if (seqId !== state.startSeqId) return;
-      const proto = window.location.protocol;
-      const isLocalFileUri = proto === 'content:' || proto === 'file:';
-      const info = classifyMicError(err, proto, isLocalFileUri, window.isSecureContext !== false);
       stopListening();
-      showMicError(info.title, info.body);
+      handleMicFailure(err);
     }
   }
 
@@ -755,10 +810,7 @@
     fadeOutPadVoices();
     releaseWakeLock();
 
-    state.holdAccumMs = 0;
-    state.prevCompletedKey = null;
-    state.wrongCandidateKey = null;
-    state.wrongCandidateMs = 0;
+    resetStepTracking({ clearSticky: true, resetOnsets: true });
     state.rms = 0;
     state.activeMidis.clear();
     state.smoothChroma.fill(0);
@@ -772,50 +824,60 @@
     updatePianoHighlights();
   }
 
+  function setInputMode(mode, { autoStart = false } = {}) {
+    const prevRunning = state.running;
+    if (state.mode === mode && !(autoStart && !state.running)) return;
+    if (prevRunning) stopListening();
+    state.mode = mode;
+    resetStepTracking({ clearSticky: true, resetOnsets: true });
+    if (mode === 'synth') hideMicError();
+    updateAudioUI();
+    updateQuickSetupSummary();
+    updateGateMarker();
+    if (autoStart || (prevRunning && mode === 'synth')) {
+      startListening();
+    } else {
+      renderLiveState();
+      updatePianoHighlights();
+    }
+  }
+
   function showMicError(title, body) {
     el.micAlertTitle.textContent = title;
     el.micAlertBody.textContent = body;
     el.micAlertBanner.classList.remove('hidden');
-    setStatusBadge('Mic Blocked', 'var(--warning)');
+    setStatus('Mic Blocked', 'warn');
   }
 
   function hideMicError() {
     el.micAlertBanner.classList.add('hidden');
   }
 
-  function setStatusBadge(label, colorVar) {
+  function setStatus(label, statusKind) {
     el.statusBadgeText.textContent = label;
-    el.statusDot.style.backgroundColor = colorVar;
+    if (statusKind) el.statusDot.dataset.status = statusKind;
+    else delete el.statusDot.dataset.status;
   }
 
   function updateAudioUI() {
-    if (state.mode === 'mic') {
-      el.modeMicBtn.classList.add('is-active');
-      el.modeMicBtn.setAttribute('aria-pressed', 'true');
-      el.modeSynthBtn.classList.remove('is-active');
-      el.modeSynthBtn.setAttribute('aria-pressed', 'false');
-      el.synthControlsBar.classList.add('hidden');
-      el.pianoHintText.textContent = 'Any octave or inversion on your piano works';
-    } else {
-      el.modeSynthBtn.classList.add('is-active');
-      el.modeSynthBtn.setAttribute('aria-pressed', 'true');
-      el.modeMicBtn.classList.remove('is-active');
-      el.modeMicBtn.setAttribute('aria-pressed', 'false');
-      el.synthControlsBar.classList.remove('hidden');
-      el.pianoHintText.textContent = 'Tap piano keys (multi-touch supported) or chord pads below';
-    }
+    const isMic = state.mode === 'mic';
+    el.modeMicBtn.classList.toggle('is-active', isMic);
+    el.modeMicBtn.setAttribute('aria-pressed', String(isMic));
+    el.modeSynthBtn.classList.toggle('is-active', !isMic);
+    el.modeSynthBtn.setAttribute('aria-pressed', String(!isMic));
+    el.synthControlsBar.classList.toggle('hidden', isMic);
 
     if (state.running) {
-      el.toggleAudioText.textContent = state.mode === 'mic' ? 'Stop Mic' : 'Stop Detector';
-      el.toggleAudioBtn.classList.remove('btn-primary');
+      el.toggleAudioText.textContent = 'Stop';
+      el.toggleAudioBtn.classList.remove('btn-cta');
       el.toggleAudioBtn.classList.add('btn-listening');
-      setStatusBadge(state.mode === 'mic' ? 'Listening (Mic)' : 'Listening (Synth)', 'var(--success)');
+      setStatus(isMic ? 'Listening (Mic)' : 'Listening (Synth)', 'listening');
     } else {
-      el.toggleAudioText.textContent = state.mode === 'mic' ? 'Start Listening' : 'Start Test Mode';
-      el.toggleAudioBtn.classList.add('btn-primary');
+      el.toggleAudioText.textContent = isMic ? 'Listen' : 'Start';
+      el.toggleAudioBtn.classList.add('btn-cta');
       el.toggleAudioBtn.classList.remove('btn-listening');
       if (el.micAlertBanner.classList.contains('hidden')) {
-        setStatusBadge('Ready', 'var(--muted-foreground)');
+        setStatus('Ready', '');
       }
     }
   }
@@ -842,13 +904,12 @@
       const rms = computeWindowRms(state.timeBuf, sampleRate);
       state.rms = rms;
 
-      const activeGate = state.mode === 'synth' ? 0.004 : state.gateRms;
+      const activeGate = getActiveGate();
       const micPreviewMuted = state.mode === 'mic' && now < state.micMuteUntilMs;
 
       const meterPct = Math.min(100, (rms / 0.12) * 100);
       el.levelMeterFill.style.width = meterPct.toFixed(1) + '%';
       el.rmsReadout.textContent = (rms * 100).toFixed(1) + '%';
-      el.levelGateMarker.style.left = Math.min(98, (activeGate / 0.12) * 100).toFixed(1) + '%';
 
       if (!micPreviewMuted && rms >= activeGate) {
         if (state.needReattack) {
@@ -865,7 +926,18 @@
           state.freqBuf,
           sampleRate,
           state.analyser.fftSize,
-          state.a4Hz
+          state.a4Hz,
+          state.pianoProfile
+        );
+
+        updateOnsetTracker(
+          state.onsetTracker,
+          chromaRes.rawPcEnergy,
+          chromaRes.chroma,
+          rms,
+          activeGate,
+          now,
+          dt
         );
 
         for (let pc = 0; pc < 12; pc++) {
@@ -875,8 +947,33 @@
         state.lastLowestBassPc = chromaRes.lowestBassPc;
         state.lastLowestBassMidi = chromaRes.lowestBassMidi;
 
-        const detection = detectChordFromChroma(chromaRes);
+        const detection = detectChordFromChroma(chromaRes, state.pianoProfile);
         state.lastDetection = detection;
+
+        // Temporal stability debounce: only update sticky lastRecognized after 100ms stable chord
+        if (detection && !detection.isSingleNote && detection.best && detection.confidence >= STICKY_MIN_CONFIDENCE) {
+          const candKey = detection.best.chord.key;
+          if (state.chordCandidateKey === candKey) {
+            state.chordCandidateMs += dt;
+          } else {
+            state.chordCandidateKey = candKey;
+            state.chordCandidateMs = dt;
+          }
+          if (state.chordCandidateMs >= STABILITY_DEBOUNCE_MS) {
+            state.lastRecognized = {
+              key: candKey,
+              chord: detection.best.chord,
+              confidence: detection.confidence,
+              bassPc: chromaRes.lowestBassPc,
+              bassMidi: chromaRes.lowestBassMidi,
+            };
+          }
+        } else {
+          state.chordCandidateKey = null;
+          state.chordCandidateMs = 0;
+        }
+
+        state.blockSyncState = 'ok';
 
         if (!state.completed && state.sequence.length > 0) {
           const target = state.sequence[state.stepIndex];
@@ -889,17 +986,51 @@
           );
 
           if (res.match && !state.needReattack) {
-            state.prevCompletedKey = null;
-            state.wrongCandidateKey = null;
-            state.wrongCandidateMs = 0;
-            state.holdAccumMs += dt;
-            state.lastWrongKey = null;
-            if (state.holdAccumMs >= state.holdTimeMs) {
-              advanceStep(now, false);
+            let blockOk = true;
+            if (state.playStyle === 'block') {
+              const sync = checkBlockSynchrony(
+                state.onsetTracker,
+                Array.from(target.pcSet),
+                BLOCK_WINDOW_MS,
+                state.activeBlockChord
+              );
+              blockOk = sync.isBlock;
+              if (!sync.isBlock) {
+                state.blockSyncState = (!sync.missingOnset && sync.spreadMs > BLOCK_WINDOW_MS)
+                  ? 'rejected'
+                  : 'waiting';
+              }
+            }
+
+            if (blockOk) {
+              state.prevCompletedKey = null;
+              state.wrongCandidateKey = null;
+              state.wrongCandidateMs = 0;
+              state.holdAccumMs += dt;
+              state.lastWrongKey = null;
+              if (state.holdAccumMs >= state.holdTimeMs) {
+                advanceStep(now, false);
+              }
+            } else {
+              state.holdAccumMs = Math.max(0, state.holdAccumMs - dt * 1.6);
+              state.wrongCandidateKey = null;
+              state.wrongCandidateMs = 0;
             }
           } else {
             state.holdAccumMs = Math.max(0, state.holdAccumMs - dt * 1.8);
-            const detKey = detection.best ? detection.best.chord.key : null;
+            const detChord = detection.best ? detection.best.chord : null;
+            const detKey = detChord ? detChord.key : null;
+            if (state.playStyle === 'block' && detChord && detection.confidence >= STICKY_MIN_CONFIDENCE && detKey !== state.prevCompletedKey) {
+              const nonTargetSync = checkBlockSynchrony(
+                state.onsetTracker,
+                detChord.pitchClasses,
+                BLOCK_WINDOW_MS,
+                state.activeBlockChord
+              );
+              if (nonTargetSync.isBlock) {
+                state.activeBlockChord = detChord;
+              }
+            }
             if (detKey && state.prevCompletedKey && detKey === state.prevCompletedKey) {
               // Ignore trailing release of the chord that just completed the previous step
               state.wrongCandidateKey = null;
@@ -924,6 +1055,10 @@
           }
         }
       } else {
+        updateOnsetTracker(state.onsetTracker, null, null, 0, activeGate, now, dt);
+        if (state.onsetTracker.silentMs >= 65) {
+          state.activeBlockChord = null;
+        }
         for (let pc = 0; pc < 12; pc++) state.smoothChroma[pc] *= 0.80;
         state.activeMidis.clear();
         state.lastDetection = null;
@@ -933,6 +1068,9 @@
         state.prevCompletedKey = null;
         state.wrongCandidateKey = null;
         state.wrongCandidateMs = 0;
+        state.blockSyncState = 'ok';
+        state.chordCandidateKey = null;
+        state.chordCandidateMs = 0;
         if (state.needReattack && !micPreviewMuted) {
           state.needReattack = false;
           state.reattackReady = false;
@@ -941,7 +1079,7 @@
 
       renderLiveState(micPreviewMuted);
       drawChromagram();
-      updatePianoHighlights();
+      updatePianoHighlights(micPreviewMuted);
 
       state.rafId = requestAnimationFrame(tick);
     };
@@ -958,16 +1096,33 @@
           `${prevChord.root}:${prevChord.typeId}`)
       : null;
 
+    if (!fromManualSkip) {
+      state.activeBlockChord = (state.lastDetection && state.lastDetection.best && state.lastDetection.best.chord) || prevChord;
+    }
     state.holdAccumMs = 0;
     state.lastWrongKey = null;
     state.wrongCandidateKey = null;
     state.wrongCandidateMs = 0;
+    state.blockSyncState = 'ok';
 
-    if (state.stepIndex + 1 < state.sequence.length) {
-      state.stepIndex++;
+    const hasNext = state.stepIndex + 1 < state.sequence.length;
+    if (hasNext || state.loop) {
+      if (hasNext) {
+        state.stepIndex++;
+      } else {
+        state.lapCount++;
+        state.stepIndex = 0;
+        el.lapBadge.classList.remove('hidden');
+        el.lapBadge.textContent = `Lap ${state.lapCount}`;
+      }
       state.stepStartMs = now;
       const nextChord = state.sequence[state.stepIndex];
-      if (nextChord.root === prevChord.root && nextChord.typeId === prevChord.typeId && nextChord.slashBassPc === prevChord.slashBassPc) {
+      const sameAsPrev =
+        nextChord.root === prevChord.root &&
+        nextChord.typeId === prevChord.typeId &&
+        nextChord.slashBassPc === prevChord.slashBassPc;
+
+      if (sameAsPrev) {
         state.needReattack = true;
         state.reattackReady = false;
         state.peakRmsSinceAdvance = state.rms;
@@ -976,24 +1131,6 @@
         state.needReattack = false;
         state.prevCompletedKey = completedKey;
       }
-      renderSequenceRail();
-      renderTargetChord(true);
-    } else if (state.loop) {
-      state.lapCount++;
-      state.stepIndex = 0;
-      state.stepStartMs = now;
-      const nextChord = state.sequence[0];
-      if (nextChord.root === prevChord.root && nextChord.typeId === prevChord.typeId && nextChord.slashBassPc === prevChord.slashBassPc) {
-        state.needReattack = true;
-        state.reattackReady = false;
-        state.peakRmsSinceAdvance = state.rms;
-        state.prevCompletedKey = null;
-      } else {
-        state.needReattack = false;
-        state.prevCompletedKey = completedKey;
-      }
-      el.lapBadge.classList.remove('hidden');
-      el.lapBadge.textContent = `Lap ${state.lapCount}`;
       renderSequenceRail();
       renderTargetChord(true);
     } else {
@@ -1019,16 +1156,16 @@
     el.completionStats.textContent =
       `${state.sequence.length} chords in ${totalSec.toFixed(1)}s (avg ${avgSec.toFixed(1)}s/chord)${slowestText} · Misplays: ${state.wrongChordEvents}`;
     el.completionBanner.classList.remove('hidden');
+    el.detectorPanel.dataset.detectState = 'match';
     el.matchStatusPill.textContent = 'Finished!';
-    el.matchStatusPill.style.backgroundColor = 'var(--success)';
-    el.matchStatusPill.style.color = 'var(--success-foreground)';
   }
 
   // ===========================================================================
-  // 7. UI RENDERING (SEQUENCE RAIL, TARGET PANEL, LIVE STATE)
+  // 7. UI RENDERING (SEQUENCE RAIL, TARGET PANEL, STICKY DETECTOR)
   // ===========================================================================
   function renderSequenceRail() {
     el.sequenceRail.innerHTML = '';
+    state.activeStepMiniBar = null;
     const total = state.sequence.length;
     el.progressSummary.textContent = state.completed
       ? `Completed ${total} of ${total} chords`
@@ -1056,39 +1193,29 @@
       chordEl.className = 'step-chord';
       chordEl.textContent = ch.displayName;
 
-      const subEl = document.createElement('div');
-      subEl.className = 'step-sub mono tabular';
-      subEl.textContent = isDone && typeof state.stepTimes[idx] === 'number'
-        ? state.stepTimes[idx].toFixed(1) + 's'
-        : isCurrent ? 'Now' : 'Next';
-
       btn.appendChild(topRow);
       btn.appendChild(chordEl);
-      btn.appendChild(subEl);
 
       if (isCurrent) {
         const progTrack = document.createElement('div');
         progTrack.className = 'step-mini-track';
         const progFill = document.createElement('div');
-        progFill.id = 'activeStepMiniBar';
         progFill.className = 'step-mini-fill';
         progFill.style.width = '0%';
         progTrack.appendChild(progFill);
         btn.appendChild(progTrack);
+        state.activeStepMiniBar = progFill;
       }
 
       btn.addEventListener('click', () => {
         state.stepIndex = idx;
         state.completed = false;
-        state.holdAccumMs = 0;
-        state.needReattack = false;
-        state.prevCompletedKey = null;
-        state.wrongCandidateKey = null;
-        state.wrongCandidateMs = 0;
+        resetStepTracking({ clearSticky: false, resetOnsets: false });
         state.stepStartMs = performance.now();
         el.completionBanner.classList.add('hidden');
         renderSequenceRail();
         renderTargetChord(false);
+        renderLiveState();
         updatePianoHighlights();
         drawChromagram();
       });
@@ -1122,6 +1249,7 @@
     el.inversionLabel.textContent = invNames[state.inversion % target.intervals.length];
 
     el.targetNotesRow.innerHTML = '';
+    state.targetNotePills = [];
     let pcs = [...target.pitchClasses];
     if (target.slashBassPc !== null) {
       pcs = [target.slashBassPc, ...pcs.filter(pc => pc !== target.slashBassPc)];
@@ -1137,6 +1265,7 @@
         : pc === target.root ? 'Root' : '';
       badge.innerHTML = `<span>${name}</span>${role ? `<span class="target-note-role">${role}</span>` : ''}`;
       el.targetNotesRow.appendChild(badge);
+      state.targetNotePills.push({ pc, node: badge });
     });
 
     ensurePianoForCurrentRange();
@@ -1144,137 +1273,138 @@
     updatePianoHighlights();
   }
 
+  function formatBassLabel(bassPc, bassMidi, useFlats) {
+    if (bassPc === -1) return '';
+    return `Bass: ${formatPc(bassPc, useFlats)}${midiOctave(bassMidi)}`;
+  }
+
   function renderLiveState(micPreviewMuted = false) {
     const target = state.sequence[state.stepIndex];
     const holdPct = Math.min(100, (state.holdAccumMs / state.holdTimeMs) * 100);
     el.holdProgressBar.style.width = holdPct.toFixed(0) + '%';
-    const miniBar = document.getElementById('activeStepMiniBar');
-    if (miniBar) miniBar.style.width = holdPct.toFixed(0) + '%';
+    if (state.activeStepMiniBar) state.activeStepMiniBar.style.width = holdPct.toFixed(0) + '%';
 
-    const pills = el.targetNotesRow.querySelectorAll('.target-note-pill');
-    pills.forEach(pill => {
-      const pc = Number(pill.dataset.pc);
-      const heard = state.running && state.smoothChroma[pc] >= 0.30;
-      if (heard) {
-        pill.style.borderColor = 'var(--success)';
-        pill.style.backgroundColor = 'var(--success)';
-        pill.style.color = 'var(--success-foreground)';
-      } else {
-        pill.style.borderColor = 'var(--border)';
-        pill.style.backgroundColor = 'var(--card)';
-        pill.style.color = 'var(--foreground)';
-      }
-    });
+    const hasLiveAudio = state.running && !micPreviewMuted && state.rms >= getActiveGate();
+
+    for (const item of state.targetNotePills) {
+      const heard = hasLiveAudio && state.smoothChroma[item.pc] >= 0.30;
+      item.node.classList.toggle('is-heard', heard);
+    }
 
     if (!state.running) {
+      el.detectorPanel.dataset.detectState = 'idle';
       el.detectedChordName.textContent = '—';
-      el.detectedChordName.style.color = 'var(--muted-foreground)';
       el.detectedBassReadout.textContent = '';
       el.confidenceReadout.textContent = '0%';
-      el.matchStatusPill.textContent = state.mode === 'mic' ? 'Tap Start Listening' : 'Tap Start Test Mode';
-      el.matchStatusPill.style.backgroundColor = 'var(--secondary)';
-      el.matchStatusPill.style.color = 'var(--muted-foreground)';
+      el.matchStatusPill.textContent = 'Ready';
       el.feedbackHint.textContent = state.mode === 'mic'
-        ? 'Tap Start Listening, then play the chord on your piano.'
-        : 'Tap Start Test Mode, then play piano keys or chord pads below.';
+        ? 'Tap Listen to start'
+        : 'Tap Start or a chord pad below';
       return;
     }
 
     if (state.completed) return;
 
-    if (micPreviewMuted) {
-      el.detectedChordName.textContent = '…';
-      el.detectedChordName.style.color = 'var(--muted-foreground)';
-      el.matchStatusPill.textContent = 'Playing reference';
-      el.matchStatusPill.style.backgroundColor = 'var(--secondary)';
-      el.matchStatusPill.style.color = 'var(--muted-foreground)';
-      el.feedbackHint.textContent = 'Mic paused briefly during chord preview';
+    const useFlats = (target && target.preferFlats) || state.preferFlats;
+    const det = state.lastDetection;
+    const isLiveStable = Boolean(
+      hasLiveAudio &&
+      state.lastRecognized &&
+      state.chordCandidateMs >= STABILITY_DEBOUNCE_MS &&
+      det &&
+      det.best &&
+      det.best.chord.key === state.lastRecognized.key
+    );
+
+    if (isLiveStable) {
+      const detChord = det.best.chord;
+      const detName = formatPc(detChord.root, useFlats) + detChord.label;
+      el.detectedChordName.textContent = detName;
+      el.detectedBassReadout.textContent = formatBassLabel(state.lastLowestBassPc, state.lastLowestBassMidi, useFlats);
+      el.confidenceReadout.textContent = `${Math.round(det.confidence * 100)}%`;
+
+      const matchRes = chordMatchesTarget(det, target, state.lastLowestBassPc, state.strictness, state.enforceSlash);
+
+      if (matchRes.match && state.needReattack) {
+        el.detectorPanel.dataset.detectState = 'live';
+        el.matchStatusPill.textContent = `Re-strike ${target.displayName}`;
+        el.feedbackHint.textContent = 'Same chord twice in a row — release briefly and strike again.';
+      } else if (matchRes.match && state.playStyle === 'block' && state.blockSyncState === 'rejected') {
+        el.detectorPanel.dataset.detectState = 'warn';
+        el.matchStatusPill.textContent = 'Play as block';
+        el.feedbackHint.textContent = 'Play as a block chord — strike keys together.';
+      } else if (matchRes.match && state.playStyle === 'block' && state.blockSyncState === 'waiting') {
+        el.detectorPanel.dataset.detectState = 'live';
+        el.matchStatusPill.textContent = 'Live';
+        el.feedbackHint.textContent = `Strike all keys of ${target.displayName} together.`;
+      } else if (matchRes.match) {
+        el.detectorPanel.dataset.detectState = 'match';
+        el.matchStatusPill.textContent = `Holding ${Math.round(holdPct)}%`;
+        el.feedbackHint.textContent = `Great ${target.displayName}! Hold steady to lock in…`;
+      } else if (state.prevCompletedKey && detChord.key === state.prevCompletedKey) {
+        el.detectorPanel.dataset.detectState = 'live';
+        el.matchStatusPill.textContent = `Next: ${target.displayName}`;
+        el.feedbackHint.textContent = `Great! Release ${detName} and play ${target.displayName}.`;
+      } else if (matchRes.reason === 'wrong_bass') {
+        el.detectorPanel.dataset.detectState = 'warn';
+        el.matchStatusPill.textContent = 'Check bass note';
+        const wantBass = formatPc(target.slashBassPc, useFlats);
+        el.feedbackHint.textContent = `Chord matches, but lowest note should be ${wantBass}.`;
+      } else {
+        el.detectorPanel.dataset.detectState = 'warn';
+        el.matchStatusPill.textContent = 'Wrong chord';
+        const missing = target.pitchClasses
+          .filter(pc => state.smoothChroma[pc] < 0.28)
+          .map(pc => formatPc(pc, useFlats));
+        el.feedbackHint.textContent = missing.length
+          ? `Heard ${detName} instead of ${target.displayName} — missing ${missing.join(', ')}.`
+          : `Heard ${detName} — target is ${target.displayName}.`;
+      }
       return;
     }
 
-    const det = state.lastDetection;
-    const useFlats = (target && target.preferFlats) || state.preferFlats;
+    // Sticky state: keep last recognized chord highlighted through silence, noise, or brief transients
+    if (state.lastRecognized) {
+      const sticky = state.lastRecognized;
+      const stickyName = formatPc(sticky.chord.root, useFlats) + sticky.chord.label;
+      el.detectorPanel.dataset.detectState = 'sticky';
+      el.detectedChordName.textContent = stickyName;
+      el.detectedBassReadout.textContent = formatBassLabel(sticky.bassPc, sticky.bassMidi, useFlats);
+      el.confidenceReadout.textContent = '0%';
 
-    if (state.lastLowestBassPc !== -1) {
-      const oct = Math.floor(state.lastLowestBassMidi / 12) - 1;
-      el.detectedBassReadout.textContent = `Bass: ${formatPc(state.lastLowestBassPc, useFlats)}${oct}`;
-    } else {
-      el.detectedBassReadout.textContent = '';
+      if (micPreviewMuted) {
+        el.matchStatusPill.textContent = 'Reference';
+        el.feedbackHint.textContent = 'Mic paused briefly during chord preview.';
+      } else if (state.needReattack) {
+        el.matchStatusPill.textContent = `Re-strike ${target.displayName}`;
+        el.feedbackHint.textContent = `Lift and play ${target.displayName} again for the next step.`;
+      } else {
+        el.matchStatusPill.textContent = 'Last heard';
+        el.feedbackHint.textContent = state.playStyle === 'block'
+          ? `Play ${target.displayName} as a block chord.`
+          : `Play ${target.displayName} clearly on your piano.`;
+      }
+      return;
     }
 
-    if (!det) {
-      el.detectedChordName.textContent = '—';
-      el.detectedChordName.style.color = 'var(--muted-foreground)';
-      el.confidenceReadout.textContent = '0%';
+    // Idle state (no stable chord recognized yet in this run)
+    el.detectorPanel.dataset.detectState = 'idle';
+    el.detectedChordName.textContent = '—';
+    el.detectedBassReadout.textContent = '';
+    el.confidenceReadout.textContent = '0%';
+    if (micPreviewMuted) {
+      el.matchStatusPill.textContent = 'Reference';
+      el.feedbackHint.textContent = 'Mic paused briefly during chord preview.';
+    } else if (det && det.isSingleNote) {
+      el.matchStatusPill.textContent = 'Play full chord';
+      el.feedbackHint.textContent = 'Hearing a single note — press all notes of the chord together.';
+    } else {
       el.matchStatusPill.textContent = state.needReattack ? `Re-strike ${target.displayName}` : 'Listening…';
-      el.matchStatusPill.style.backgroundColor = 'var(--secondary)';
-      el.matchStatusPill.style.color = 'var(--muted-foreground)';
       el.feedbackHint.textContent = state.needReattack
         ? `Lift and play ${target.displayName} again for the next step.`
-        : `Play ${target.displayName} clearly on your piano.`;
-      return;
-    }
-
-    if (det.isSingleNote || !det.best) {
-      el.detectedChordName.textContent = '…';
-      el.detectedChordName.style.color = 'var(--muted-foreground)';
-      el.confidenceReadout.textContent = '0%';
-      el.matchStatusPill.textContent = 'Play full chord';
-      el.matchStatusPill.style.backgroundColor = 'var(--secondary)';
-      el.matchStatusPill.style.color = 'var(--muted-foreground)';
-      el.feedbackHint.textContent = 'Hearing a single note — press all notes of the chord together.';
-      return;
-    }
-
-    const detChord = det.best.chord;
-    const detName = formatPc(detChord.root, useFlats) + detChord.label;
-    el.detectedChordName.textContent = detName;
-    el.confidenceReadout.textContent = `${Math.round(det.confidence * 100)}%`;
-
-    const matchRes = chordMatchesTarget(det, target, state.lastLowestBassPc, state.strictness, state.enforceSlash);
-
-    if (matchRes.match && state.needReattack) {
-      el.detectedChordName.style.color = 'var(--primary)';
-      el.matchStatusPill.textContent = `Re-strike ${target.displayName}`;
-      el.matchStatusPill.style.backgroundColor = 'var(--secondary)';
-      el.matchStatusPill.style.color = 'var(--foreground)';
-      el.feedbackHint.textContent = 'Same chord twice in a row — release briefly and strike again.';
-    } else if (matchRes.match) {
-      el.detectedChordName.style.color = 'var(--success)';
-      el.matchStatusPill.textContent = `Holding ${Math.round(holdPct)}%`;
-      el.matchStatusPill.style.backgroundColor = 'var(--success)';
-      el.matchStatusPill.style.color = 'var(--success-foreground)';
-      el.feedbackHint.textContent = `Great ${target.displayName}! Hold steady to lock in…`;
-    } else if (state.prevCompletedKey && detChord.key === state.prevCompletedKey) {
-      el.detectedChordName.style.color = 'var(--primary)';
-      el.matchStatusPill.textContent = `Next: ${target.displayName}`;
-      el.matchStatusPill.style.backgroundColor = 'var(--secondary)';
-      el.matchStatusPill.style.color = 'var(--foreground)';
-      el.feedbackHint.textContent = `Great! Release ${detName} and play ${target.displayName}.`;
-    } else if (matchRes.reason === 'wrong_bass') {
-      el.detectedChordName.style.color = 'var(--warning)';
-      el.matchStatusPill.textContent = 'Check bass note';
-      el.matchStatusPill.style.backgroundColor = 'var(--warning)';
-      el.matchStatusPill.style.color = 'var(--warning-foreground)';
-      const wantBass = formatPc(target.slashBassPc, useFlats);
-      el.feedbackHint.textContent = `Chord matches, but lowest note should be ${wantBass}.`;
-    } else if (det.confidence < 0.44) {
-      el.detectedChordName.style.color = 'var(--muted-foreground)';
-      el.matchStatusPill.textContent = 'Unclear chord';
-      el.matchStatusPill.style.backgroundColor = 'var(--secondary)';
-      el.matchStatusPill.style.color = 'var(--muted-foreground)';
-      el.feedbackHint.textContent = 'Press all chord keys evenly and lift the sustain pedal.';
-    } else {
-      el.detectedChordName.style.color = 'var(--warning)';
-      el.matchStatusPill.textContent = 'Wrong chord';
-      el.matchStatusPill.style.backgroundColor = 'var(--warning)';
-      el.matchStatusPill.style.color = 'var(--warning-foreground)';
-      const missing = target.pitchClasses
-        .filter(pc => state.smoothChroma[pc] < 0.28)
-        .map(pc => formatPc(pc, useFlats));
-      el.feedbackHint.textContent = missing.length
-        ? `Heard ${detName} instead of ${target.displayName} — missing ${missing.join(', ')}.`
-        : `Heard ${detName} — target is ${target.displayName}.`;
+        : (state.playStyle === 'block'
+            ? `Play ${target.displayName} as a block chord.`
+            : `Play ${target.displayName} clearly on your piano.`);
     }
   }
 
@@ -1292,10 +1422,6 @@
   const pianoKeyElements = new Map();
   const activePointerKeys = new Map(); // pointerId -> { midi, voice, g, startMs }
 
-  function midiToLabel(midi) {
-    return `${SHARP_NAMES[midi % 12]}${Math.floor(midi / 12) - 1}`;
-  }
-
   function computePianoBounds() {
     const isNarrow = window.innerWidth < 640;
     const mode = state.pianoRange;
@@ -1307,11 +1433,10 @@
         wideScroll: mode === 'full' && isNarrow,
       };
     }
-    if (mode === 'low') return { startMidi: 48, endMidi: 65, wideScroll: false };  // C3..F4 (11 white keys)
-    if (mode === 'mid') return { startMidi: 53, endMidi: 71, wideScroll: false };  // F3..B4 (11 white keys)
-    if (mode === 'high') return { startMidi: 59, endMidi: 76, wideScroll: false }; // B3..E5 (11 white keys)
+    if (mode === 'low') return { startMidi: 48, endMidi: 65, wideScroll: false };
+    if (mode === 'mid') return { startMidi: 53, endMidi: 71, wideScroll: false };
+    if (mode === 'high') return { startMidi: 59, endMidi: 76, wideScroll: false };
 
-    // Auto fit on narrow mobile viewport: pick 11 white keys covering all target chord notes
     const target = state.sequence[state.stepIndex];
     const suggested = target ? getSuggestedPianoMidis(target, state.inversion) : { midis: [60, 64, 67] };
     const midis = suggested.midis.length ? suggested.midis : [60, 64, 67];
@@ -1352,8 +1477,7 @@
     if (elapsedMs >= minTailMs) {
       releaseVoiceSmoothly(entry.voice, 0.11);
     } else {
-      const waitMs = minTailMs - elapsedMs;
-      setTimeout(() => releaseVoiceSmoothly(entry.voice, 0.14), waitMs);
+      setTimeout(() => releaseVoiceSmoothly(entry.voice, 0.14), minTailMs - elapsedMs);
     }
   }
 
@@ -1373,12 +1497,10 @@
     state.pianoBoundsKey = key;
 
     el.pianoFrame.classList.toggle('is-wide-scroll', bounds.wideScroll);
-    el.pianoRangeTitle.textContent = `Piano (${midiToLabel(bounds.startMidi)}–${midiToLabel(bounds.endMidi)})`;
     buildPianoSvg(bounds.startMidi, bounds.endMidi);
   }
 
   function buildPianoSvg(startMidi, endMidi) {
-    // Release any active pointer notes before rebuilding keys
     for (const pid of [...activePointerKeys.keys()]) releasePointerKey(pid);
 
     const svg = el.pianoSvg;
@@ -1392,20 +1514,79 @@
 
     const whiteW = 46;
     const totalW = whiteMidis.length * whiteW;
-    const whiteH = 152;
+    const whiteH = 190;
     const blackW = whiteW * 0.62;
-    const blackH = 92;
+    const blackH = 114;
     const labelFontSize = whiteMidis.length <= 12 ? 15 : 13;
 
-    svg.setAttribute('viewBox', `0 0 ${totalW} 156`);
+    svg.setAttribute('viewBox', `0 0 ${totalW} 194`);
 
     const ns = 'http://www.w3.org/2000/svg';
+
+    // Tactile SVG vertical gradients driven by CSS variables (auto-adapts to dark/light themes)
+    const defs = document.createElementNS(ns, 'defs');
+    const makeGrad = (id, topVar, botVar) => {
+      const grad = document.createElementNS(ns, 'linearGradient');
+      grad.setAttribute('id', id);
+      grad.setAttribute('x1', '0');
+      grad.setAttribute('y1', '0');
+      grad.setAttribute('x2', '0');
+      grad.setAttribute('y2', '1');
+      const s1 = document.createElementNS(ns, 'stop');
+      s1.setAttribute('offset', '0%');
+      s1.setAttribute('stop-color', `var(${topVar})`);
+      const s2 = document.createElementNS(ns, 'stop');
+      s2.setAttribute('offset', '100%');
+      s2.setAttribute('stop-color', `var(${botVar})`);
+      grad.appendChild(s1);
+      grad.appendChild(s2);
+      return grad;
+    };
+    defs.appendChild(makeGrad('keyGradWhite', '--piano-white-top', '--piano-white-bot'));
+    defs.appendChild(makeGrad('keyGradBlack', '--piano-black-top', '--piano-black-bot'));
+    svg.appendChild(defs);
+
     const whiteGroup = document.createElementNS(ns, 'g');
     const blackGroup = document.createElementNS(ns, 'g');
-
     const whiteXByMidi = new Map();
 
-    const wireKeyPointers = (g, midi) => {
+    const addKey = (parent, midi, x, w, h, isBlack) => {
+      const g = document.createElementNS(ns, 'g');
+      g.classList.add('piano-key');
+      g.dataset.midi = String(midi);
+
+      const rect = document.createElementNS(ns, 'rect');
+      rect.setAttribute('x', x.toFixed(2));
+      rect.setAttribute('y', '2');
+      rect.setAttribute('width', w.toFixed(2));
+      rect.setAttribute('height', String(h));
+      rect.setAttribute('rx', isBlack ? '4' : '5');
+      rect.setAttribute('stroke', isBlack ? 'var(--piano-black-stroke)' : 'var(--piano-white-stroke)');
+      rect.setAttribute('stroke-width', isBlack ? '1' : '1.2');
+      rect.setAttribute('fill', isBlack ? 'url(#keyGradBlack)' : 'url(#keyGradWhite)');
+
+      const dot = document.createElementNS(ns, 'circle');
+      dot.setAttribute('cx', (x + w / 2).toFixed(2));
+      dot.setAttribute('cy', String(isBlack ? h - 30 : h - 44));
+      dot.setAttribute('r', isBlack ? '4.2' : '5.2');
+      dot.setAttribute('fill', 'transparent');
+
+      const label = document.createElementNS(ns, 'text');
+      label.setAttribute('x', (x + w / 2).toFixed(2));
+      label.setAttribute('y', String(isBlack ? h - 10 : h - 14));
+      label.setAttribute('text-anchor', 'middle');
+      label.setAttribute('font-size', String(isBlack ? Math.max(12, labelFontSize - 2) : labelFontSize));
+      label.setAttribute('font-weight', '700');
+      label.setAttribute('fill', isBlack ? 'var(--piano-black-label)' : 'var(--piano-white-label)');
+      const noteName = SHARP_NAMES[midi % 12];
+      label.textContent = isBlack ? '' : (midi % 12 === 0 ? `C${midiOctave(midi)}` : noteName);
+
+      g.appendChild(rect);
+      g.appendChild(dot);
+      g.appendChild(label);
+      parent.appendChild(g);
+      pianoKeyElements.set(midi, { rect, dot, label, isBlack });
+
       g.addEventListener('pointerdown', (e) => {
         e.preventDefault();
         try { g.setPointerCapture(e.pointerId); } catch {}
@@ -1421,106 +1602,33 @@
     whiteMidis.forEach((midi, idx) => {
       const x = idx * whiteW;
       whiteXByMidi.set(midi, x);
-
-      const g = document.createElementNS(ns, 'g');
-      g.classList.add('piano-key');
-      g.dataset.midi = String(midi);
-
-      const rect = document.createElementNS(ns, 'rect');
-      rect.setAttribute('x', (x + 1).toFixed(2));
-      rect.setAttribute('y', '2');
-      rect.setAttribute('width', (whiteW - 2).toFixed(2));
-      rect.setAttribute('height', String(whiteH));
-      rect.setAttribute('rx', '5');
-      rect.setAttribute('stroke', 'var(--piano-white-stroke)');
-      rect.setAttribute('stroke-width', '1.2');
-      rect.setAttribute('fill', 'var(--piano-white)');
-
-      const dot = document.createElementNS(ns, 'circle');
-      dot.setAttribute('cx', (x + whiteW / 2).toFixed(2));
-      dot.setAttribute('cy', String(whiteH - 36));
-      dot.setAttribute('r', '5.5');
-      dot.setAttribute('fill', 'transparent');
-
-      const label = document.createElementNS(ns, 'text');
-      label.setAttribute('x', (x + whiteW / 2).toFixed(2));
-      label.setAttribute('y', String(whiteH - 12));
-      label.setAttribute('text-anchor', 'middle');
-      label.setAttribute('font-size', String(labelFontSize));
-      label.setAttribute('font-weight', '700');
-      label.setAttribute('fill', 'var(--piano-white-label)');
-      const noteName = SHARP_NAMES[midi % 12];
-      label.textContent = midi % 12 === 0 ? `C${Math.floor(midi / 12) - 1}` : noteName;
-
-      g.appendChild(rect);
-      g.appendChild(dot);
-      g.appendChild(label);
-      whiteGroup.appendChild(g);
-      pianoKeyElements.set(midi, { rect, dot, label, isBlack: false });
-
-      wireKeyPointers(g, midi);
+      addKey(whiteGroup, midi, x + 1, whiteW - 2, whiteH, false);
     });
 
     for (let m = startMidi; m <= endMidi; m++) {
       if (!IS_BLACK[m % 12]) continue;
       const prevWhiteX = whiteXByMidi.get(m - 1);
       if (prevWhiteX === undefined) continue;
-      const x = prevWhiteX + whiteW - blackW / 2;
-
-      const g = document.createElementNS(ns, 'g');
-      g.classList.add('piano-key');
-      g.dataset.midi = String(m);
-
-      const rect = document.createElementNS(ns, 'rect');
-      rect.setAttribute('x', x.toFixed(2));
-      rect.setAttribute('y', '2');
-      rect.setAttribute('width', blackW.toFixed(2));
-      rect.setAttribute('height', String(blackH));
-      rect.setAttribute('rx', '4');
-      rect.setAttribute('stroke', 'var(--piano-black-stroke)');
-      rect.setAttribute('stroke-width', '1');
-      rect.setAttribute('fill', 'var(--piano-black)');
-
-      const dot = document.createElementNS(ns, 'circle');
-      dot.setAttribute('cx', (x + blackW / 2).toFixed(2));
-      dot.setAttribute('cy', String(blackH - 28));
-      dot.setAttribute('r', '4.5');
-      dot.setAttribute('fill', 'transparent');
-
-      const label = document.createElementNS(ns, 'text');
-      label.setAttribute('x', (x + blackW / 2).toFixed(2));
-      label.setAttribute('y', String(blackH - 9));
-      label.setAttribute('text-anchor', 'middle');
-      label.setAttribute('font-size', String(Math.max(12, labelFontSize - 2)));
-      label.setAttribute('font-weight', '700');
-      label.setAttribute('fill', 'var(--piano-black-label)');
-      label.textContent = '';
-
-      g.appendChild(rect);
-      g.appendChild(dot);
-      g.appendChild(label);
-      blackGroup.appendChild(g);
-      pianoKeyElements.set(m, { rect, dot, label, isBlack: true });
-
-      wireKeyPointers(g, m);
+      addKey(blackGroup, m, prevWhiteX + whiteW - blackW / 2, blackW, blackH, true);
     }
 
     svg.appendChild(whiteGroup);
     svg.appendChild(blackGroup);
   }
 
-  function updatePianoHighlights() {
+  function updatePianoHighlights(micPreviewMuted = false) {
     const target = state.sequence[state.stepIndex];
     const useFlats = (target && target.preferFlats) || state.preferFlats;
     const suggested = target ? getSuggestedPianoMidis(target, state.inversion) : { midis: [] };
     const targetMidiSet = new Set(suggested.midis);
     const targetPcSet = target ? target.pcSet : new Set();
+    const hasLiveAudio = state.running && !micPreviewMuted && state.rms >= getActiveGate();
 
     pianoKeyElements.forEach((parts, midi) => {
       const pc = midi % 12;
       const isTargetKey = targetMidiSet.has(midi);
-      const isHeardExact = state.running && state.activeMidis.has(midi);
-      const isHeardPc = state.running && state.smoothChroma[pc] >= 0.34;
+      const isHeardExact = hasLiveAudio && state.activeMidis.has(midi);
+      const isHeardPc = hasLiveAudio && state.smoothChroma[pc] >= 0.34;
       const isCorrectNote = targetPcSet.has(pc);
 
       if (isTargetKey && (isHeardExact || isHeardPc)) {
@@ -1544,12 +1652,12 @@
         parts.label.setAttribute('fill', 'var(--primary-foreground)');
         parts.label.textContent = formatPc(pc, useFlats);
       } else {
-        parts.rect.setAttribute('fill', parts.isBlack ? 'var(--piano-black)' : 'var(--piano-white)');
+        parts.rect.setAttribute('fill', parts.isBlack ? 'url(#keyGradBlack)' : 'url(#keyGradWhite)');
         parts.dot.setAttribute('fill', 'transparent');
         parts.label.setAttribute('fill', parts.isBlack ? 'var(--piano-black-label)' : 'var(--piano-white-label)');
         parts.label.textContent = parts.isBlack
           ? ''
-          : (pc === 0 ? `C${Math.floor(midi / 12) - 1}` : SHARP_NAMES[pc]);
+          : (pc === 0 ? `C${midiOctave(midi)}` : SHARP_NAMES[pc]);
       }
     });
   }
@@ -1579,7 +1687,6 @@
       btn.className = 'synth-pad-btn' + (isCurrent ? ' is-target' : '');
       btn.textContent = ch.displayName;
       btn.addEventListener('click', () => {
-        // Synchronously unlock & start Synth mode on first tap
         if (!state.running) startListening();
         playPreviewChord(ch, true, 1.35);
       });
@@ -1588,7 +1695,7 @@
   }
 
   // ===========================================================================
-  // 9. CHROMAGRAM CANVAS (CACHED THEME COLORS + RESIZE-AWARE)
+  // 9. CHROMAGRAM CANVAS (BAILS OUT IMMEDIATELY WHEN COLLAPSED)
   // ===========================================================================
   function roundRect(ctx, x, y, w, h, r) {
     const rr = Math.min(r, w / 2, h / 2);
@@ -1602,6 +1709,7 @@
   }
 
   function drawChromagram() {
+    if (el.chromaBody.classList.contains('hidden')) return;
     const canvas = el.chromaCanvas;
     const rect = canvas.getBoundingClientRect();
     if (rect.width < 10 || rect.height < 10) return;
@@ -1623,12 +1731,12 @@
     ctx.clearRect(0, 0, cw, ch);
 
     const padTop = 8;
-    const padBottom = 26;
+    const padBottom = 24;
     const padX = 6;
     const plotH = Math.max(20, ch - padTop - padBottom);
     const plotW = cw - padX * 2;
     const slotW = plotW / 12;
-    const barW = Math.max(12, Math.min(40, slotW * 0.62));
+    const barW = Math.max(12, Math.min(38, slotW * 0.62));
 
     const threshY = padTop + plotH * (1 - 0.30);
     ctx.strokeStyle = themeColors.border;
@@ -1677,13 +1785,13 @@
       if (isTarget) {
         ctx.fillStyle = val >= 0.30 ? themeColors.success : themeColors.primary;
         ctx.beginPath();
-        ctx.arc(cx, padTop + plotH + 6, 3, 0, Math.PI * 2);
+        ctx.arc(cx, padTop + plotH + 6, 2.8, 0, Math.PI * 2);
         ctx.fill();
       }
 
       ctx.font = isTarget ? '600 12px system-ui, sans-serif' : '500 12px system-ui, sans-serif';
       ctx.fillStyle = isTarget ? themeColors.fg : themeColors.muted;
-      ctx.fillText(formatPc(pc, useFlats), cx, padTop + plotH + 18);
+      ctx.fillText(formatPc(pc, useFlats), cx, padTop + plotH + 17);
     }
 
     ctx.restore();
@@ -1703,31 +1811,32 @@
     g.gain.setValueAtTime(accent ? 0.10 : 0.06, now);
     g.gain.exponentialRampToValueAtTime(0.0001, now + 0.045);
     osc.connect(g);
-    g.connect(ctx.destination); // Never connected to AnalyserNode
+    g.connect(ctx.destination);
     osc.start(now);
     osc.stop(now + 0.05);
+  }
+
+  function fireMetronomeBeat() {
+    const isDownbeat = state.metroBeat % 4 === 0;
+    playMetroClick(isDownbeat);
+    el.metroBeatDot.classList.remove('is-downbeat', 'is-beat');
+    el.metroBeatDot.classList.add(isDownbeat ? 'is-downbeat' : 'is-beat');
+    setTimeout(() => {
+      el.metroBeatDot.classList.remove('is-downbeat', 'is-beat');
+    }, 110);
+    state.metroBeat++;
   }
 
   function toggleMetronome() {
     state.metroOn = !state.metroOn;
     if (state.metroTimer) { clearInterval(state.metroTimer); state.metroTimer = null; }
+    el.metroToggleBtn.classList.toggle('is-active', state.metroOn);
     if (state.metroOn) {
       state.metroBeat = 0;
-      const beatFn = () => {
-        const isDownbeat = state.metroBeat % 4 === 0;
-        playMetroClick(isDownbeat);
-        el.metroBeatDot.style.backgroundColor = isDownbeat ? 'var(--primary)' : 'var(--success)';
-        setTimeout(() => {
-          if (state.metroOn) el.metroBeatDot.style.backgroundColor = 'var(--muted-foreground)';
-        }, 110);
-        state.metroBeat++;
-      };
-      beatFn();
-      state.metroTimer = setInterval(beatFn, Math.round(60000 / state.bpm));
-      el.metroToggleBtn.style.borderColor = 'var(--primary)';
+      fireMetronomeBeat();
+      state.metroTimer = setInterval(fireMetronomeBeat, Math.round(60000 / state.bpm));
     } else {
-      el.metroBeatDot.style.backgroundColor = 'var(--muted-foreground)';
-      el.metroToggleBtn.style.borderColor = 'var(--border)';
+      el.metroBeatDot.classList.remove('is-downbeat', 'is-beat');
     }
   }
 
@@ -1758,12 +1867,7 @@
     state.lapCount = 1;
     state.stepTimes = [];
     state.wrongChordEvents = 0;
-    state.lastWrongKey = null;
-    state.prevCompletedKey = null;
-    state.wrongCandidateKey = null;
-    state.wrongCandidateMs = 0;
-    state.holdAccumMs = 0;
-    state.needReattack = false;
+    resetStepTracking({ clearSticky: true, resetOnsets: true });
     state.sessionStartMs = state.running ? performance.now() : null;
     state.stepStartMs = state.sessionStartMs;
     el.timerReadout.textContent = '0.0s';
@@ -1787,13 +1891,12 @@
     }
 
     if (state.mode === 'mic' && state.micStream) {
-      const tracks = state.micStream.getAudioTracks();
-      const anyLive = tracks.some(t => t.readyState === 'live');
+      const anyLive = state.micStream.getAudioTracks().some(t => t.readyState === 'live');
       if (!anyLive) {
         stopListening();
         showMicError(
           'Microphone paused while in background',
-          'Android paused the microphone while the browser was backgrounded. Tap Start Listening to resume.'
+          'Android paused the microphone while the browser was backgrounded. Tap Listen to resume.'
         );
         return;
       }
@@ -1831,44 +1934,34 @@
     pressedKeys.delete(e.key.toLowerCase());
   });
 
-  el.modeMicBtn.addEventListener('click', () => {
-    if (state.mode === 'mic') return;
-    const wasRunning = state.running;
-    if (wasRunning) stopListening();
-    state.mode = 'mic';
-    updateAudioUI();
-    renderLiveState();
-  });
-
-  el.modeSynthBtn.addEventListener('click', () => {
-    if (state.mode === 'synth') return;
-    const wasRunning = state.running;
-    if (wasRunning) stopListening();
-    state.mode = 'synth';
-    hideMicError();
-    updateAudioUI();
-    if (wasRunning) startListening();
-    else renderLiveState();
-  });
+  el.modeMicBtn.addEventListener('click', () => setInputMode('mic'));
+  el.modeSynthBtn.addEventListener('click', () => setInputMode('synth'));
+  el.switchSynthFromAlert.addEventListener('click', () => setInputMode('synth', { autoStart: true }));
+  el.dismissMicAlert.addEventListener('click', hideMicError);
 
   el.toggleAudioBtn.addEventListener('click', () => {
     if (state.running) stopListening();
     else startListening();
   });
 
-  el.settingsToggleBtn.addEventListener('click', () => {
-    const hidden = el.settingsPanel.classList.toggle('hidden');
-    el.settingsToggleBtn.setAttribute('aria-expanded', String(!hidden));
-    if (!hidden) refreshAudioDevices();
+  const toggleSettings = () => setSettingsOpen(el.settingsPanel.classList.contains('hidden'));
+  el.settingsToggleBtn.addEventListener('click', toggleSettings);
+  el.quickSetupBtn.addEventListener('click', toggleSettings);
+
+  el.pianoProfileSelect.addEventListener('change', () => {
+    const val = el.pianoProfileSelect.value;
+    state.pianoProfile = PIANO_PROFILES[val] ? val : 'default';
+    updateQuickSetupSummary();
+    updateAudioTelemetry();
+    savePreferences();
   });
 
-  el.dismissMicAlert.addEventListener('click', hideMicError);
-  el.switchSynthFromAlert.addEventListener('click', () => {
-    if (state.running) stopListening();
-    state.mode = 'synth';
-    hideMicError();
-    updateAudioUI();
-    startListening();
+  el.playStyleSelect.addEventListener('change', () => {
+    state.playStyle = el.playStyleSelect.value === 'free' ? 'free' : 'block';
+    state.blockSyncState = 'ok';
+    updateQuickSetupSummary();
+    savePreferences();
+    renderLiveState();
   });
 
   el.holdTimeRange.addEventListener('input', () => {
@@ -1888,7 +1981,7 @@
     const pct = Number(el.gateRange.value);
     state.gateRms = pct / 100;
     el.gateReadout.textContent = `${pct.toFixed(1)}%`;
-    el.levelGateMarker.style.left = Math.min(98, (state.gateRms / 0.12) * 100).toFixed(1) + '%';
+    updateGateMarker();
     savePreferences();
   });
 
@@ -1901,18 +1994,13 @@
   el.rawAudioChk.addEventListener('change', () => {
     state.rawAudio = el.rawAudioChk.checked;
     savePreferences();
-    if (state.running && state.mode === 'mic') {
-      restartMicStreamInPlace();
-    } else {
-      updateAudioTelemetry();
-    }
+    if (state.running && state.mode === 'mic') restartMicStreamInPlace();
+    else updateAudioTelemetry();
   });
 
   el.micDeviceSelect.addEventListener('change', () => {
     state.selectedDeviceId = el.micDeviceSelect.value;
-    if (state.running && state.mode === 'mic') {
-      restartMicStreamInPlace();
-    }
+    if (state.running && state.mode === 'mic') restartMicStreamInPlace();
   });
 
   el.strictnessSelect.addEventListener('change', () => {
@@ -1937,6 +2025,12 @@
     updatePianoHighlights();
   });
 
+  el.chromaToggleBtn.addEventListener('click', () => {
+    const hidden = el.chromaBody.classList.toggle('hidden');
+    el.chromaToggleBtn.setAttribute('aria-expanded', String(!hidden));
+    if (!hidden) drawChromagram();
+  });
+
   el.presetSelect.addEventListener('change', () => {
     const p = PRESETS.find(x => x.id === el.presetSelect.value);
     if (p) loadSequence(p.seq, p.id);
@@ -1955,7 +2049,10 @@
   el.metroToggleBtn.addEventListener('click', toggleMetronome);
   el.bpmSelect.addEventListener('change', () => {
     state.bpm = Number(el.bpmSelect.value);
-    if (state.metroOn) { toggleMetronome(); toggleMetronome(); }
+    if (state.metroOn) {
+      clearInterval(state.metroTimer);
+      state.metroTimer = setInterval(fireMetronomeBeat, Math.round(60000 / state.bpm));
+    }
   });
 
   el.resetSeqBtn.addEventListener('click', resetProgress);
@@ -1987,14 +2084,9 @@
   const colorSchemeMql = window.matchMedia ? window.matchMedia('(prefers-color-scheme: light)') : null;
   if (colorSchemeMql && typeof colorSchemeMql.addEventListener === 'function') {
     colorSchemeMql.addEventListener('change', () => {
-      refreshThemeColors();
-      drawChromagram();
+      if (state.theme === 'auto') applyTheme('auto');
     });
   }
-  window.addEventListener('themechange', () => {
-    refreshThemeColors();
-    drawChromagram();
-  });
 
   let resizeTimer = null;
   window.addEventListener('resize', () => {
@@ -2042,5 +2134,4 @@
   loadSequence(PRESETS[0].seq, PRESETS[0].id);
   updateAudioUI();
   updateAudioTelemetry();
-  drawChromagram();
 })();

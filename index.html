@@ -3,13 +3,13 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-  <meta name="theme-color" content="#0b1120" media="(prefers-color-scheme: dark)" />
-  <meta name="theme-color" content="#f1f5f9" media="(prefers-color-scheme: light)" />
+  <meta name="theme-color" content="#101114" media="(prefers-color-scheme: dark)" />
+  <meta name="theme-color" content="#f6f5f2" media="(prefers-color-scheme: light)" />
   <meta name="description" content="Real-time polyphonic piano chord sequence trainer powered by Web Audio FFT analysis." />
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-  <title>Piano Chord Sequence Trainer</title>
+  <title>Piano Chords — Sequence Trainer</title>
   <link rel="manifest" href="./manifest.webmanifest" />
   <link rel="icon" type="image/svg+xml" href="./icon.svg" />
   <link rel="apple-touch-icon" href="./icon.svg" />
@@ -20,11 +20,11 @@
 <body>
   <main class="app-shell">
 
-    <!-- Top Header & Primary Audio Controls -->
-    <header class="card app-header">
+    <!-- Compact Seamless Header & Context Strip -->
+    <header class="app-header">
       <div class="header-brand">
         <div class="brand-icon" aria-hidden="true">
-          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
             <rect x="2" y="4" width="20" height="16" rx="2"/>
             <line x1="7" y1="4" x2="7" y2="20"/>
             <line x1="12" y1="4" x2="12" y2="20"/>
@@ -34,46 +34,40 @@
             <rect x="15.5" y="4" width="3" height="9" fill="currentColor" stroke="none"/>
           </svg>
         </div>
-        <div class="brand-text">
-          <div class="brand-title-row">
-            <h1 class="brand-title">Piano Chord Sequence Trainer</h1>
-            <span id="statusBadge" class="status-badge">
-              <span id="statusDot" class="status-dot"></span>
-              <span id="statusBadgeText">Ready</span>
-            </span>
+        <div class="brand-meta">
+          <h1 class="brand-title">Piano Chords</h1>
+          <div class="status-line">
+            <span id="statusDot" class="status-dot"></span>
+            <span id="statusBadgeText">Ready</span>
           </div>
-          <p class="brand-subtitle">Real-time polyphonic piano chord verification via microphone or built-in synth</p>
         </div>
       </div>
 
-      <div class="header-actions">
-        <!-- Input Mode Switch -->
-        <div class="mode-switch" role="group" aria-label="Audio input mode">
-          <button id="modeMicBtn" type="button" class="mode-btn is-active" aria-pressed="true">
-            Microphone
-          </button>
-          <button id="modeSynthBtn" type="button" class="mode-btn" aria-pressed="false">
-            Test Piano
-          </button>
-        </div>
+      <div class="header-context">
+        <select id="presetSelect" class="field-select preset-select" aria-label="Chord progression"></select>
+        <button id="quickSetupBtn" type="button" class="btn quick-setup-btn" aria-expanded="false" aria-controls="settingsPanel" title="Open piano, play style, and practice options">
+          <span id="quickSetupText">Default · Block</span>
+        </button>
+      </div>
 
-        <!-- Start/Stop Primary CTA -->
-        <button id="toggleAudioBtn" type="button" class="btn btn-primary btn-cta">
-          <svg id="micIcon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+      <div class="header-actions">
+        <button id="toggleAudioBtn" type="button" class="btn btn-cta">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
             <path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/>
             <path d="M19 10v2a7 7 0 0 1-14 0v-2"/>
             <line x1="12" y1="19" x2="12" y2="22"/>
           </svg>
-          <span id="toggleAudioText">Start Listening</span>
+          <span id="toggleAudioText">Listen</span>
         </button>
-
-        <!-- Settings Toggle -->
-        <button id="settingsToggleBtn" type="button" class="btn" aria-expanded="false" aria-controls="settingsPanel">
-          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <circle cx="12" cy="12" r="3"/>
-            <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.604.852.997 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1Z"/>
+        <button id="settingsToggleBtn" type="button" class="btn btn-icon-only" aria-label="Options" aria-expanded="false" aria-controls="settingsPanel">
+          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <line x1="4" y1="6" x2="20" y2="6"/>
+            <circle cx="9" cy="6" r="2" fill="currentColor"/>
+            <line x1="4" y1="12" x2="20" y2="12"/>
+            <circle cx="15" cy="12" r="2" fill="currentColor"/>
+            <line x1="4" y1="18" x2="20" y2="18"/>
+            <circle cx="10" cy="18" r="2" fill="currentColor"/>
           </svg>
-          <span>Options</span>
         </button>
       </div>
     </header>
@@ -88,267 +82,292 @@
         <button id="dismissMicAlert" type="button" class="btn btn-icon-only" aria-label="Dismiss alert">✕</button>
       </div>
       <div class="alert-actions">
-        <button id="switchSynthFromAlert" type="button" class="btn btn-primary">
+        <button id="switchSynthFromAlert" type="button" class="btn btn-cta">
           Try Built-in Test Piano (Live FFT)
         </button>
       </div>
     </div>
 
-    <!-- Collapsible Settings Panel -->
-    <section id="settingsPanel" class="card settings-panel hidden" aria-label="Audio and trainer options">
-      <div class="settings-grid">
-        <div class="setting-group">
-          <div class="setting-label-row">
-            <label for="holdTimeRange" class="setting-label">Hold Time</label>
-            <span id="holdTimeReadout" class="setting-value mono tabular">300 ms</span>
+    <!-- Collapsible Setup & Options Drawer -->
+    <section id="settingsPanel" class="card settings-panel hidden" aria-label="Setup and trainer options">
+
+      <!-- 1. Instrument & Style -->
+      <div class="drawer-section">
+        <div class="drawer-section-title">Instrument &amp; Style</div>
+        <div class="drawer-row-3">
+          <div class="setting-group">
+            <span class="setting-label">Input</span>
+            <div class="mode-switch" role="group" aria-label="Audio input mode">
+              <button id="modeMicBtn" type="button" class="mode-btn is-active" aria-pressed="true">Microphone</button>
+              <button id="modeSynthBtn" type="button" class="mode-btn" aria-pressed="false">Test Piano</button>
+            </div>
           </div>
-          <input id="holdTimeRange" type="range" min="150" max="750" step="50" value="300" class="range-input" />
-          <p class="setting-help">How long to hold the target chord cleanly to advance</p>
-        </div>
 
-        <div class="setting-group">
-          <div class="setting-label-row">
-            <label for="micGainRange" class="setting-label">Mic Gain Boost</label>
-            <span id="micGainReadout" class="setting-value mono tabular">1.0×</span>
+          <div class="setting-group">
+            <label for="pianoProfileSelect" class="setting-label">Piano Model</label>
+            <select id="pianoProfileSelect" class="field-select">
+              <option value="default" selected>Default Piano</option>
+              <option value="clp845">Yamaha CLP-845</option>
+            </select>
           </div>
-          <input id="micGainRange" type="range" min="0.5" max="6.0" step="0.25" value="1.0" class="range-input" />
-          <p class="setting-help">Boost quiet phone microphones before FFT analysis</p>
-        </div>
 
-        <div class="setting-group">
-          <div class="setting-label-row">
-            <label for="gateRange" class="setting-label">Mic Noise Gate</label>
-            <span id="gateReadout" class="setting-value mono tabular">1.4%</span>
+          <div class="setting-group">
+            <label for="playStyleSelect" class="setting-label">Play Style</label>
+            <select id="playStyleSelect" class="field-select">
+              <option value="block" selected>Block Chords</option>
+              <option value="free">Broken / Any Timing</option>
+            </select>
           </div>
-          <input id="gateRange" type="range" min="0.4" max="6.0" step="0.2" value="1.4" class="range-input" />
-          <p class="setting-help">Raise if room noise triggers detection</p>
         </div>
+      </div>
 
-        <div class="setting-group">
-          <div class="setting-label-row">
-            <label for="a4Range" class="setting-label">Piano Tuning (A4)</label>
-            <span id="a4Readout" class="setting-value mono tabular">440 Hz</span>
+      <!-- 2. Sequence & Rhythm -->
+      <div class="drawer-section">
+        <div class="drawer-section-title">Sequence &amp; Rhythm</div>
+        <div class="rhythm-grid">
+          <form id="customSeqForm" class="custom-seq-form">
+            <input id="customSeqInput" type="text" class="field-input mono" placeholder="Custom: Cmaj7 Am7 Dm7 G7" autocomplete="off" autocapitalize="characters" spellcheck="false" aria-label="Custom chord sequence" />
+            <button id="loadCustomSeqBtn" type="submit" class="btn btn-tonal">Load</button>
+          </form>
+
+          <div class="rhythm-tools">
+            <label class="check-pill">
+              <input id="loopToggle" type="checkbox" />
+              <span>Loop</span>
+            </label>
+            <button id="metroToggleBtn" type="button" class="btn">
+              <span id="metroBeatDot" class="metro-dot"></span>
+              <span>Metronome</span>
+            </button>
+            <select id="bpmSelect" aria-label="Metronome BPM" class="field-select mono tabular">
+              <option value="60">60 BPM</option>
+              <option value="75">75 BPM</option>
+              <option value="90" selected>90 BPM</option>
+              <option value="105">105 BPM</option>
+              <option value="120">120 BPM</option>
+              <option value="140">140 BPM</option>
+            </select>
           </div>
-          <input id="a4Range" type="range" min="432" max="446" step="1" value="440" class="range-input" />
-          <p class="setting-help">Adjust for slightly flat acoustic pianos</p>
         </div>
+        <div id="parseErrorMsg" class="parse-error hidden" role="alert"></div>
+      </div>
 
-        <div class="setting-group">
-          <label for="micDeviceSelect" class="setting-label">Microphone Input</label>
-          <select id="micDeviceSelect" class="field-select">
-            <option value="">Default Microphone</option>
-          </select>
-          <label class="check-row">
-            <input id="rawAudioChk" type="checkbox" checked />
-            <span>Raw Musical Audio (disable echo/noise filters)</span>
-          </label>
-        </div>
+      <!-- 3. Audio & Appearance -->
+      <div class="drawer-section">
+        <div class="drawer-section-title">Audio &amp; Appearance</div>
+        <div class="settings-grid">
+          <div class="setting-group">
+            <div class="setting-label-row">
+              <label for="holdTimeRange" class="setting-label">Hold Time</label>
+              <span id="holdTimeReadout" class="setting-value mono tabular">300 ms</span>
+            </div>
+            <input id="holdTimeRange" type="range" min="150" max="750" step="50" value="300" class="range-input" />
+          </div>
 
-        <div class="setting-group">
-          <label for="strictnessSelect" class="setting-label">Chord Matching &amp; Theme</label>
-          <select id="strictnessSelect" class="field-select">
-            <option value="exact" selected>Exact quality (C ≠ Cmaj7)</option>
-            <option value="relaxed">Relaxed extensions (G7 matches G)</option>
-          </select>
-          <label class="check-row">
-            <input id="enforceSlashChk" type="checkbox" checked />
-            <span>Check bass note on slash chords (e.g. G/B)</span>
-          </label>
-          <select id="themeSelect" class="field-select" aria-label="Color theme">
-            <option value="auto" selected>Theme: Auto (System)</option>
-            <option value="dark">Theme: Dark</option>
-            <option value="light">Theme: Light</option>
-          </select>
+          <div class="setting-group">
+            <div class="setting-label-row">
+              <label for="micGainRange" class="setting-label">Mic Gain Boost</label>
+              <span id="micGainReadout" class="setting-value mono tabular">1.0×</span>
+            </div>
+            <input id="micGainRange" type="range" min="0.5" max="6.0" step="0.25" value="1.0" class="range-input" />
+          </div>
+
+          <div class="setting-group">
+            <div class="setting-label-row">
+              <label for="gateRange" class="setting-label">Mic Noise Gate</label>
+              <span id="gateReadout" class="setting-value mono tabular">1.4%</span>
+            </div>
+            <input id="gateRange" type="range" min="0.4" max="6.0" step="0.2" value="1.4" class="range-input" />
+          </div>
+
+          <div class="setting-group">
+            <div class="setting-label-row">
+              <label for="a4Range" class="setting-label">Tuning (A4)</label>
+              <span id="a4Readout" class="setting-value mono tabular">440 Hz</span>
+            </div>
+            <input id="a4Range" type="range" min="432" max="446" step="1" value="440" class="range-input" />
+          </div>
+
+          <div class="setting-group">
+            <label for="micDeviceSelect" class="setting-label">Microphone</label>
+            <select id="micDeviceSelect" class="field-select">
+              <option value="">Default Microphone</option>
+            </select>
+            <label class="check-row">
+              <input id="rawAudioChk" type="checkbox" checked />
+              <span>Raw Musical Audio (disable echo/noise filters)</span>
+            </label>
+          </div>
+
+          <div class="setting-group">
+            <label for="strictnessSelect" class="setting-label">Matching &amp; Theme</label>
+            <select id="strictnessSelect" class="field-select">
+              <option value="exact" selected>Exact quality (C ≠ Cmaj7)</option>
+              <option value="relaxed">Relaxed extensions (G7 matches G)</option>
+            </select>
+            <label class="check-row">
+              <input id="enforceSlashChk" type="checkbox" checked />
+              <span>Check bass note on slash chords (e.g. G/B)</span>
+            </label>
+            <select id="themeSelect" class="field-select" aria-label="Color theme">
+              <option value="auto" selected>Theme: Auto (System)</option>
+              <option value="dark">Theme: Dark</option>
+              <option value="light">Theme: Light</option>
+            </select>
+          </div>
         </div>
       </div>
 
       <div id="lowSampleRateWarn" class="low-sr-warn hidden" role="status">
-        Low sample-rate microphone detected (&le; 16 kHz, often a Bluetooth headset). Switch to your phone&rsquo;s built-in microphone for sharper chord detection.
+        Low sample-rate mic detected (&le; 16 kHz, often Bluetooth). Use your phone&rsquo;s built-in microphone for sharper chord detection.
       </div>
 
       <div class="settings-footer">
-        <span>Tip: Lift the sustain pedal cleanly between chords so previous notes don&rsquo;t bleed into the next chord.</span>
+        <span>Lift the sustain pedal cleanly between chords for best accuracy.</span>
         <span id="audioTelemetryReadout" class="telemetry-pill mono tabular">Audio idle</span>
       </div>
     </section>
 
-    <!-- Progression Picker & Custom Sequence Editor -->
-    <section class="card progression-bar" aria-label="Chord progression controls">
-      <div class="prog-row-main">
-        <div class="prog-preset-wrap">
-          <label for="presetSelect">Progression</label>
-          <select id="presetSelect" class="field-select"></select>
-        </div>
-        <form id="customSeqForm" class="custom-seq-form">
-          <input id="customSeqInput" type="text" class="field-input mono" placeholder="Custom: Cmaj7 Am7 Dm7 G7" autocomplete="off" autocapitalize="characters" spellcheck="false" aria-label="Custom chord sequence" />
-          <button id="loadCustomSeqBtn" type="submit" class="btn btn-secondary">Load</button>
-        </form>
-      </div>
-
-      <div class="prog-tools">
-        <label class="check-pill">
-          <input id="loopToggle" type="checkbox" />
-          <span>Loop</span>
-        </label>
-        <button id="metroToggleBtn" type="button" class="btn">
-          <span id="metroBeatDot" class="metro-dot"></span>
-          <span id="metroLabel">Metronome</span>
-        </button>
-        <select id="bpmSelect" aria-label="Metronome BPM" class="field-select mono tabular">
-          <option value="60">60 BPM</option>
-          <option value="75">75 BPM</option>
-          <option value="90" selected>90 BPM</option>
-          <option value="105">105 BPM</option>
-          <option value="120">120 BPM</option>
-          <option value="140">140 BPM</option>
-        </select>
-        <button id="resetSeqBtn" type="button" class="btn">Restart</button>
-      </div>
-
-      <div id="parseErrorMsg" class="parse-error hidden" role="alert"></div>
-    </section>
-
-    <!-- Main Practice Stage -->
+    <!-- Unified Calm Practice Stage -->
     <section class="card practice-stage" aria-label="Practice stage">
-      <!-- Sequence Rail -->
-      <div>
-        <div class="rail-header">
-          <span id="progressSummary">Step 1 of 4</span>
-          <div class="rail-meta">
-            <span id="lapBadge" class="lap-badge mono tabular hidden">Lap 1</span>
-            <span id="timerReadout" class="mono tabular">0.0s</span>
-            <button id="skipChordBtn" type="button" class="btn btn-ghost-link">Skip chord →</button>
-          </div>
-        </div>
-        <div id="sequenceRail" class="sequence-rail no-scrollbar"></div>
-      </div>
-
-      <!-- Completion Banner -->
-      <div id="completionBanner" class="completion-banner hidden" role="status">
-        <div>
-          <div class="completion-title">Sequence Complete!</div>
-          <div id="completionStats" class="completion-stats"></div>
-        </div>
-        <div class="completion-actions">
-          <button id="playAgainBtn" type="button" class="btn btn-primary">Practice Again</button>
-          <button id="nextPresetBtn" type="button" class="btn">Next Progression →</button>
-        </div>
-      </div>
-
-      <!-- Target Chord vs Live Detection Grid -->
-      <div class="chord-grid">
-        <!-- Target Chord Panel -->
-        <div class="chord-panel">
-          <div class="chord-panel-head">
-            <div>
-              <div class="panel-eyebrow">Play This Chord</div>
-              <div class="chord-readout-row">
-                <span id="targetChordName" class="chord-big">C</span>
-                <span id="targetChordDesc" class="chord-desc">C Major</span>
-              </div>
+      <div class="stage-primary">
+        <!-- Sequence Strip -->
+        <div class="rail-block">
+          <div class="rail-header">
+            <div class="rail-status">
+              <span id="progressSummary">Step 1 of 4</span>
+              <span class="rail-sep" aria-hidden="true">·</span>
+              <span id="lapBadge" class="lap-badge mono tabular hidden">Lap 1</span>
+              <span id="timerReadout" class="rail-timer mono tabular">0.0s</span>
             </div>
-            <div class="panel-btn-group">
-              <button id="hearTargetBtn" type="button" class="btn" title="Hear how the target chord sounds">
-                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                  <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/>
-                  <path d="M15.54 8.46a5 5 0 0 1 0 7.07"/>
-                  <path d="M19.07 4.93a10 10 0 0 1 0 14.14"/>
+            <div class="rail-actions">
+              <button id="resetSeqBtn" type="button" class="btn btn-icon-only btn-ghost" aria-label="Restart sequence" title="Restart sequence">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M3 12a9 9 0 1 0 3-6.7L3 8"/>
+                  <path d="M3 3v5h5"/>
                 </svg>
-                <span>Hear</span>
               </button>
-              <button id="cycleInversionBtn" type="button" class="btn" title="Switch displayed piano voicing inversion (any inversion is accepted)">
-                <span id="inversionLabel">Root pos</span>
-              </button>
+              <button id="skipChordBtn" type="button" class="btn btn-ghost-link">Skip →</button>
             </div>
           </div>
+          <div id="sequenceRail" class="sequence-rail no-scrollbar"></div>
+        </div>
 
-          <div class="target-notes-section">
-            <div class="target-notes-label">Required notes (light up as detected):</div>
+        <!-- Completion Banner -->
+        <div id="completionBanner" class="completion-banner hidden" role="status">
+          <div>
+            <div class="completion-title">Sequence Complete!</div>
+            <div id="completionStats" class="completion-stats"></div>
+          </div>
+          <div class="completion-actions">
+            <button id="playAgainBtn" type="button" class="btn btn-cta">Practice Again</button>
+            <button id="nextPresetBtn" type="button" class="btn btn-tonal">Next →</button>
+          </div>
+        </div>
+
+        <!-- Unified Target <-> Sticky Detected Chord Hero -->
+        <div class="chord-hero">
+          <div class="hero-pane hero-target">
+            <div class="pane-head">
+              <span class="hero-eyebrow">Play</span>
+            </div>
+            <div class="chord-readout-row">
+              <span id="targetChordName" class="chord-big">C</span>
+              <span id="targetChordDesc" class="chord-desc">C Major</span>
+            </div>
             <div id="targetNotesRow" class="target-notes-row"></div>
           </div>
+
+          <div id="detectorPanel" class="hero-pane hero-detector" data-detect-state="idle">
+            <div class="pane-head detector-head">
+              <span class="hero-eyebrow">Heard</span>
+              <span id="matchStatusPill" class="match-pill">Ready</span>
+            </div>
+            <div class="chord-readout-row">
+              <span id="detectedChordName" class="chord-big">—</span>
+              <span id="detectedBassReadout" class="chord-desc mono"></span>
+            </div>
+          </div>
         </div>
 
-        <!-- Live Detector Readout Panel -->
-        <div class="chord-panel">
-          <div class="chord-panel-head">
-            <div>
-              <div class="panel-eyebrow">Heard Right Now</div>
-              <div class="chord-readout-row">
-                <span id="detectedChordName" class="chord-big is-muted">—</span>
-                <span id="detectedBassReadout" class="chord-desc mono"></span>
-              </div>
-            </div>
-            <span id="matchStatusPill" class="match-pill">Tap Start Listening</span>
-          </div>
-
+        <!-- Live Hold Progress & Stage Actions -->
+        <div class="stage-controls">
           <div class="hold-section">
             <div class="feedback-row">
-              <span id="feedbackHint">Waiting for audio input...</span>
+              <span id="feedbackHint" class="feedback-hint">Tap Listen to start</span>
               <span id="confidenceReadout" class="mono tabular">0%</span>
             </div>
             <div class="progress-track">
               <div id="holdProgressBar" class="progress-fill" style="width: 0%"></div>
             </div>
           </div>
+
+          <div class="stage-action-row">
+            <button id="hearTargetBtn" type="button" class="btn btn-tonal" title="Hear how the target chord sounds">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/>
+                <path d="M15.54 8.46a5 5 0 0 1 0 7.07"/>
+              </svg>
+              <span>Hear</span>
+            </button>
+            <button id="cycleInversionBtn" type="button" class="btn btn-tonal" title="Switch displayed piano voicing inversion (any inversion works)">
+              <span id="inversionLabel">Root pos</span>
+            </button>
+          </div>
         </div>
       </div>
 
-      <!-- Interactive Piano Keyboard Visualizer -->
-      <div class="piano-section">
+      <!-- Tactile Piano Keyboard Section -->
+      <div class="stage-keyboard">
         <div class="piano-toolbar">
           <div class="piano-legend">
-            <span id="pianoRangeTitle" class="piano-title">Piano Guide</span>
             <span class="legend-item"><span class="swatch swatch-target"></span>Target</span>
             <span class="legend-item"><span class="swatch swatch-matched"></span>Matched</span>
             <span class="legend-item"><span class="swatch swatch-extra"></span>Extra</span>
           </div>
-          <div class="piano-toolbar-right">
-            <select id="pianoRangeSelect" class="field-select piano-range-select" aria-label="Piano keyboard range">
-              <option value="auto" selected>Range: Auto</option>
-              <option value="low">C3 – F4</option>
-              <option value="mid">F3 – B4</option>
-              <option value="high">B3 – E5</option>
-              <option value="full">Full (C3 – E5)</option>
-            </select>
-          </div>
+          <select id="pianoRangeSelect" class="field-select piano-range-select" aria-label="Piano keyboard range">
+            <option value="auto" selected>Range: Auto</option>
+            <option value="low">C3 – F4</option>
+            <option value="mid">F3 – B4</option>
+            <option value="high">B3 – E5</option>
+            <option value="full">Full (C3 – E5)</option>
+          </select>
         </div>
-
-        <p id="pianoHintText" class="piano-hint">Any octave or inversion on your piano works</p>
 
         <div class="piano-scroll no-scrollbar">
           <div id="pianoFrame" class="piano-frame">
-            <svg id="pianoSvg" viewBox="0 0 782 156" role="img" aria-label="Interactive piano keyboard showing target and detected chord notes"></svg>
+            <svg id="pianoSvg" viewBox="0 0 782 194" role="img" aria-label="Interactive piano keyboard showing target and detected chord notes"></svg>
           </div>
         </div>
+      </div>
 
-        <!-- Test Piano Quick Chord Pads (only shown in Test Piano mode) -->
-        <div id="synthControlsBar" class="synth-bar hidden">
-          <div class="synth-bar-head">
-            <span class="synth-title">Test Piano Pads <span class="synth-sub">— real piano harmonics routed through live FFT</span></span>
-            <span class="kbd-hint">Keys: <kbd class="kbd mono">A W S E D F T G Y H U J K</kbd></span>
-          </div>
-          <div id="synthChordPads" class="synth-pads"></div>
+      <!-- Test Piano Quick Chord Pads (only shown in Test Piano mode) -->
+      <div id="synthControlsBar" class="synth-bar hidden">
+        <div class="synth-bar-head">
+          <span class="synth-title">Test Piano Pads <span class="synth-sub">— tap pads or multi-touch keys above</span></span>
+          <span class="kbd-hint">Keys: <kbd class="kbd mono">A W S E D F T G Y H U J K</kbd></span>
         </div>
+        <div id="synthChordPads" class="synth-pads"></div>
       </div>
     </section>
 
-    <!-- Real-Time 12-Pitch Chromagram & Input Level Telemetry -->
+    <!-- Slim Collapsible Spectrum Footer (Collapsed by Default) -->
     <section class="card chroma-card" aria-label="Live pitch spectrum">
-      <div class="chroma-head">
-        <div>
-          <span class="chroma-title">Live Pitch Spectrum (12-Note Chromagram)</span>
-          <span class="chroma-subtitle">Parabolic FFT peak analysis with overtone filtering</span>
-        </div>
+      <div class="chroma-bar">
+        <button id="chromaToggleBtn" type="button" class="btn btn-chroma-toggle" aria-expanded="false" aria-controls="chromaBody">
+          <span>Spectrum</span>
+          <span class="chroma-chevron" aria-hidden="true">▾</span>
+        </button>
         <div class="level-meter-group">
-          <span>Input</span>
+          <span>Level</span>
           <div class="level-track">
             <div id="levelMeterFill" class="level-fill" style="width: 0%"></div>
-            <div id="levelGateMarker" class="level-gate" style="left: 14%"></div>
+            <div id="levelGateMarker" class="level-gate" style="left: 11.7%"></div>
           </div>
           <span id="rmsReadout" class="rms-readout mono tabular">0.0%</span>
         </div>
       </div>
-      <div class="chroma-canvas-wrap">
+      <div id="chromaBody" class="chroma-canvas-wrap hidden">
         <canvas id="chromaCanvas"></canvas>
       </div>
     </section>
