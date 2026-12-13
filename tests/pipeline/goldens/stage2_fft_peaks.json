@@ -1,0 +1,620 @@
+{
+  "clips": {
+    "yamaha_c5_c_major_noisy": {
+      "default": {
+        "maxDb": -39.26,
+        "meanDb": -89.2,
+        "crestDb": 49.94,
+        "isNoise": false,
+        "topRawNotePeaks": [
+          {
+            "midi": 67,
+            "note": "G4",
+            "amp": 1.0726
+          },
+          {
+            "midi": 60,
+            "note": "C4",
+            "amp": 1.0101
+          },
+          {
+            "midi": 72,
+            "note": "C5",
+            "amp": 0.8519
+          },
+          {
+            "midi": 48,
+            "note": "C3",
+            "amp": 0.7203
+          },
+          {
+            "midi": 64,
+            "note": "E4",
+            "amp": 0.6508
+          },
+          {
+            "midi": 79,
+            "note": "G5",
+            "amp": 0.6346
+          },
+          {
+            "midi": 76,
+            "note": "E5",
+            "amp": 0.4144
+          },
+          {
+            "midi": 74,
+            "note": "D5",
+            "amp": 0.3786
+          },
+          {
+            "midi": 55,
+            "note": "G3",
+            "amp": 0.198
+          },
+          {
+            "midi": 86,
+            "note": "D6",
+            "amp": 0.1911
+          },
+          {
+            "midi": 83,
+            "note": "B5",
+            "amp": 0.1802
+          },
+          {
+            "midi": 92,
+            "note": "G#6",
+            "amp": 0.1325
+          }
+        ],
+        "localCrestDb": 42.78,
+        "overtoneProbe": {
+          "label": "E4_H3_B5",
+          "midi": 83,
+          "rawAmp": 0.1802
+        }
+      },
+      "clp845": {
+        "maxDb": -39.26,
+        "meanDb": -89.33,
+        "crestDb": 50.07,
+        "isNoise": false,
+        "topRawNotePeaks": [
+          {
+            "midi": 67,
+            "note": "G4",
+            "amp": 1.0701
+          },
+          {
+            "midi": 60,
+            "note": "C4",
+            "amp": 1.0084
+          },
+          {
+            "midi": 72,
+            "note": "C5",
+            "amp": 0.8519
+          },
+          {
+            "midi": 48,
+            "note": "C3",
+            "amp": 0.7197
+          },
+          {
+            "midi": 64,
+            "note": "E4",
+            "amp": 0.6507
+          },
+          {
+            "midi": 79,
+            "note": "G5",
+            "amp": 0.6344
+          },
+          {
+            "midi": 76,
+            "note": "E5",
+            "amp": 0.4144
+          },
+          {
+            "midi": 74,
+            "note": "D5",
+            "amp": 0.3783
+          },
+          {
+            "midi": 55,
+            "note": "G3",
+            "amp": 0.1963
+          },
+          {
+            "midi": 86,
+            "note": "D6",
+            "amp": 0.1906
+          },
+          {
+            "midi": 83,
+            "note": "B5",
+            "amp": 0.1787
+          },
+          {
+            "midi": 92,
+            "note": "G#6",
+            "amp": 0.1307
+          }
+        ],
+        "localCrestDb": 42.78,
+        "overtoneProbe": {
+          "label": "E4_H3_B5",
+          "midi": 83,
+          "rawAmp": 0.1787
+        }
+      }
+    },
+    "yamaha_c5_g_major_h3": {
+      "default": {
+        "maxDb": -34.63,
+        "meanDb": -90.73,
+        "crestDb": 56.11,
+        "isNoise": false,
+        "topRawNotePeaks": [
+          {
+            "midi": 67,
+            "note": "G4",
+            "amp": 1.081
+          },
+          {
+            "midi": 43,
+            "note": "G2",
+            "amp": 0.9806
+          },
+          {
+            "midi": 71,
+            "note": "B4",
+            "amp": 0.9693
+          },
+          {
+            "midi": 62,
+            "note": "D4",
+            "amp": 0.816
+          },
+          {
+            "midi": 79,
+            "note": "G5",
+            "amp": 0.7091
+          },
+          {
+            "midi": 59,
+            "note": "B3",
+            "amp": 0.6365
+          },
+          {
+            "midi": 86,
+            "note": "D6",
+            "amp": 0.2825
+          },
+          {
+            "midi": 55,
+            "note": "G3",
+            "amp": 0.2406
+          },
+          {
+            "midi": 81,
+            "note": "A5",
+            "amp": 0.2012
+          },
+          {
+            "midi": 83,
+            "note": "B5",
+            "amp": 0.1733
+          },
+          {
+            "midi": 91,
+            "note": "G6",
+            "amp": 0.121
+          },
+          {
+            "midi": 87,
+            "note": "D#6",
+            "amp": 0.12
+          }
+        ],
+        "localCrestDb": 41.77,
+        "overtoneProbe": {
+          "label": "B3_H3_Fs5",
+          "midi": 78,
+          "rawAmp": 0.0784
+        }
+      },
+      "clp845": {
+        "maxDb": -34.63,
+        "meanDb": -91.45,
+        "crestDb": 56.82,
+        "isNoise": false,
+        "topRawNotePeaks": [
+          {
+            "midi": 67,
+            "note": "G4",
+            "amp": 1.0784
+          },
+          {
+            "midi": 43,
+            "note": "G2",
+            "amp": 0.9726
+          },
+          {
+            "midi": 71,
+            "note": "B4",
+            "amp": 0.969
+          },
+          {
+            "midi": 62,
+            "note": "D4",
+            "amp": 0.816
+          },
+          {
+            "midi": 79,
+            "note": "G5",
+            "amp": 0.7089
+          },
+          {
+            "midi": 59,
+            "note": "B3",
+            "amp": 0.6362
+          },
+          {
+            "midi": 86,
+            "note": "D6",
+            "amp": 0.2818
+          },
+          {
+            "midi": 55,
+            "note": "G3",
+            "amp": 0.2396
+          },
+          {
+            "midi": 81,
+            "note": "A5",
+            "amp": 0.2
+          },
+          {
+            "midi": 83,
+            "note": "B5",
+            "amp": 0.1607
+          },
+          {
+            "midi": 91,
+            "note": "G6",
+            "amp": 0.12
+          },
+          {
+            "midi": 87,
+            "note": "D#6",
+            "amp": 0.117
+          }
+        ],
+        "localCrestDb": 41.77,
+        "overtoneProbe": {
+          "label": "B3_H3_Fs5",
+          "midi": 78,
+          "rawAmp": 0.078
+        }
+      }
+    },
+    "steinway_slash_g_over_b": {
+      "default": {
+        "maxDb": -33.21,
+        "meanDb": -89.12,
+        "crestDb": 55.9,
+        "isNoise": false,
+        "topRawNotePeaks": [
+          {
+            "midi": 62,
+            "note": "D4",
+            "amp": 1.0367
+          },
+          {
+            "midi": 59,
+            "note": "B3",
+            "amp": 0.7766
+          },
+          {
+            "midi": 67,
+            "note": "G4",
+            "amp": 0.7027
+          },
+          {
+            "midi": 71,
+            "note": "B4",
+            "amp": 0.6413
+          },
+          {
+            "midi": 74,
+            "note": "D5",
+            "amp": 0.6015
+          },
+          {
+            "midi": 55,
+            "note": "G3",
+            "amp": 0.4925
+          },
+          {
+            "midi": 86,
+            "note": "D6",
+            "amp": 0.3418
+          },
+          {
+            "midi": 50,
+            "note": "D3",
+            "amp": 0.3323
+          },
+          {
+            "midi": 81,
+            "note": "A5",
+            "amp": 0.3276
+          },
+          {
+            "midi": 87,
+            "note": "D#6",
+            "amp": 0.2953
+          },
+          {
+            "midi": 66,
+            "note": "F#4",
+            "amp": 0.2861
+          },
+          {
+            "midi": 78,
+            "note": "F#5",
+            "amp": 0.2642
+          }
+        ],
+        "localCrestDb": 43.67
+      },
+      "clp845": {
+        "maxDb": -33.21,
+        "meanDb": -90.2,
+        "crestDb": 56.98,
+        "isNoise": false,
+        "topRawNotePeaks": [
+          {
+            "midi": 62,
+            "note": "D4",
+            "amp": 1.0366
+          },
+          {
+            "midi": 59,
+            "note": "B3",
+            "amp": 0.7764
+          },
+          {
+            "midi": 67,
+            "note": "G4",
+            "amp": 0.6994
+          },
+          {
+            "midi": 71,
+            "note": "B4",
+            "amp": 0.6383
+          },
+          {
+            "midi": 74,
+            "note": "D5",
+            "amp": 0.6002
+          },
+          {
+            "midi": 55,
+            "note": "G3",
+            "amp": 0.4882
+          },
+          {
+            "midi": 50,
+            "note": "D3",
+            "amp": 0.332
+          },
+          {
+            "midi": 86,
+            "note": "D6",
+            "amp": 0.332
+          },
+          {
+            "midi": 81,
+            "note": "A5",
+            "amp": 0.3233
+          },
+          {
+            "midi": 87,
+            "note": "D#6",
+            "amp": 0.2937
+          },
+          {
+            "midi": 66,
+            "note": "F#4",
+            "amp": 0.2856
+          },
+          {
+            "midi": 78,
+            "note": "F#5",
+            "amp": 0.256
+          }
+        ],
+        "localCrestDb": 43.67
+      }
+    },
+    "steinway_passband_c2_e6": {
+      "default": {
+        "maxDb": -35.98,
+        "meanDb": -88.83,
+        "crestDb": 52.85,
+        "isNoise": false,
+        "topRawNotePeaks": [
+          {
+            "midi": 60,
+            "note": "C4",
+            "amp": 1.087
+          },
+          {
+            "midi": 67,
+            "note": "G4",
+            "amp": 0.6873
+          },
+          {
+            "midi": 88,
+            "note": "E6",
+            "amp": 0.4499
+          },
+          {
+            "midi": 55,
+            "note": "G3",
+            "amp": 0.2742
+          },
+          {
+            "midi": 64,
+            "note": "E4",
+            "amp": 0.2647
+          },
+          {
+            "midi": 72,
+            "note": "C5",
+            "amp": 0.213
+          },
+          {
+            "midi": 48,
+            "note": "C3",
+            "amp": 0.1322
+          },
+          {
+            "midi": 79,
+            "note": "G5",
+            "amp": 0.1279
+          },
+          {
+            "midi": 70,
+            "note": "A#4",
+            "amp": 0.118
+          },
+          {
+            "midi": 83,
+            "note": "B5",
+            "amp": 0.0837
+          },
+          {
+            "midi": 86,
+            "note": "D6",
+            "amp": 0.0828
+          },
+          {
+            "midi": 76,
+            "note": "E5",
+            "amp": 0.0821
+          }
+        ],
+        "localCrestDb": 43.65
+      },
+      "clp845": {
+        "maxDb": -35.98,
+        "meanDb": -89.73,
+        "crestDb": 53.75,
+        "isNoise": false,
+        "topRawNotePeaks": [
+          {
+            "midi": 60,
+            "note": "C4",
+            "amp": 1.0854
+          },
+          {
+            "midi": 67,
+            "note": "G4",
+            "amp": 0.6846
+          },
+          {
+            "midi": 88,
+            "note": "E6",
+            "amp": 0.4353
+          },
+          {
+            "midi": 55,
+            "note": "G3",
+            "amp": 0.2738
+          },
+          {
+            "midi": 64,
+            "note": "E4",
+            "amp": 0.2434
+          },
+          {
+            "midi": 72,
+            "note": "C5",
+            "amp": 0.2114
+          },
+          {
+            "midi": 48,
+            "note": "C3",
+            "amp": 0.1319
+          },
+          {
+            "midi": 79,
+            "note": "G5",
+            "amp": 0.1273
+          },
+          {
+            "midi": 76,
+            "note": "E5",
+            "amp": 0.0814
+          },
+          {
+            "midi": 83,
+            "note": "B5",
+            "amp": 0.0795
+          },
+          {
+            "midi": 86,
+            "note": "D6",
+            "amp": 0.0794
+          },
+          {
+            "midi": 70,
+            "note": "A#4",
+            "amp": 0.0761
+          }
+        ],
+        "localCrestDb": 43.65
+      }
+    },
+    "room_noise_moderate": {
+      "default": {
+        "maxDb": -53.24,
+        "meanDb": -71.15,
+        "crestDb": 17.91,
+        "isNoise": true,
+        "topRawNotePeaks": [],
+        "localCrestDb": 8.35
+      },
+      "clp845": {
+        "maxDb": -53.24,
+        "meanDb": -71.4,
+        "crestDb": 18.16,
+        "isNoise": true,
+        "topRawNotePeaks": [],
+        "localCrestDb": 8.27
+      }
+    },
+    "room_noise_quiet_loophole": {
+      "default": {
+        "maxDb": -66.24,
+        "meanDb": -83.13,
+        "crestDb": 16.89,
+        "isNoise": true,
+        "topRawNotePeaks": [],
+        "localCrestDb": 8.43
+      },
+      "clp845": {
+        "maxDb": -66.24,
+        "meanDb": -83.44,
+        "crestDb": 17.2,
+        "isNoise": true,
+        "topRawNotePeaks": [],
+        "localCrestDb": 8.79
+      }
+    }
+  }
+}

@@ -1,0 +1,249 @@
+{
+  "timingSpec": {
+    "confirmMs": 220,
+    "confirmMinConfidence": 0.5,
+    "sustainMinConfidence": 0.42,
+    "liveGlitchGraceMs": 80,
+    "blockWindowMs": 165
+  },
+  "scenarios": {
+    "temporal_blip_and_sticky": {
+      "default": {
+        "cConfirmLatencyMs": 350,
+        "gConfirmLatencyMs": 366.7,
+        "unexpectedChords": [],
+        "silenceWindow": {
+          "liveConfirmedFrames": 0,
+          "pillFlickerFrames": 0,
+          "keyFlickerFrames": 0,
+          "holdCreepFrames": 0,
+          "stickyChordsSeen": [
+            "C"
+          ]
+        },
+        "noiseWindow": {
+          "liveConfirmedFrames": 0,
+          "pillFlickerFrames": 0,
+          "keyFlickerFrames": 0,
+          "holdCreepFrames": 0,
+          "stickyChordsSeen": [
+            "C"
+          ]
+        },
+        "brief110msFBlipWindow": {
+          "liveConfirmedFrames": 0,
+          "pillFlickerFrames": 0,
+          "keyFlickerFrames": 0,
+          "holdCreepFrames": 0,
+          "stickyChordsSeen": [
+            "C"
+          ]
+        },
+        "stray110msFs4Window": {
+          "liveConfirmedFrames": 0,
+          "pillFlickerFrames": 0,
+          "keyFlickerFrames": 0,
+          "holdCreepFrames": 0,
+          "stickyChordsSeen": [
+            "C"
+          ]
+        },
+        "confirmedSequence": [
+          "C",
+          "G"
+        ],
+        "sessionCompleted": true,
+        "sessionMisplays": 0
+      },
+      "clp845": {
+        "cConfirmLatencyMs": 366.7,
+        "gConfirmLatencyMs": 366.7,
+        "unexpectedChords": [],
+        "silenceWindow": {
+          "liveConfirmedFrames": 0,
+          "pillFlickerFrames": 0,
+          "keyFlickerFrames": 0,
+          "holdCreepFrames": 0,
+          "stickyChordsSeen": [
+            "C"
+          ]
+        },
+        "noiseWindow": {
+          "liveConfirmedFrames": 0,
+          "pillFlickerFrames": 0,
+          "keyFlickerFrames": 0,
+          "holdCreepFrames": 0,
+          "stickyChordsSeen": [
+            "C"
+          ]
+        },
+        "brief110msFBlipWindow": {
+          "liveConfirmedFrames": 0,
+          "pillFlickerFrames": 0,
+          "keyFlickerFrames": 0,
+          "holdCreepFrames": 0,
+          "stickyChordsSeen": [
+            "C"
+          ]
+        },
+        "stray110msFs4Window": {
+          "liveConfirmedFrames": 0,
+          "pillFlickerFrames": 0,
+          "keyFlickerFrames": 0,
+          "holdCreepFrames": 0,
+          "stickyChordsSeen": [
+            "C"
+          ]
+        },
+        "confirmedSequence": [
+          "C",
+          "G"
+        ],
+        "sessionCompleted": true,
+        "sessionMisplays": 0
+      }
+    },
+    "pure_room_noise": {
+      "default": {
+        "liveConfirmedFrames": 0,
+        "pillFlickerFrames": 0,
+        "keyFlickerFrames": 0,
+        "confirmedEventsCount": 0
+      },
+      "clp845": {
+        "liveConfirmedFrames": 0,
+        "pillFlickerFrames": 0,
+        "keyFlickerFrames": 0,
+        "confirmedEventsCount": 0
+      }
+    },
+    "arpeggio_block_vs_broken": {
+      "default": {
+        "blockAcceptedFrames": 0,
+        "blockRejectedFrames": 41,
+        "blockMaxHoldPct": 0,
+        "blockCompleted": false,
+        "brokenConfirmed": true,
+        "brokenCompleted": true,
+        "brokenFirstConfirmedMs": 1633.3
+      },
+      "clp845": {
+        "blockAcceptedFrames": 0,
+        "blockRejectedFrames": 41,
+        "blockMaxHoldPct": 0,
+        "blockCompleted": false,
+        "brokenConfirmed": true,
+        "brokenCompleted": true,
+        "brokenFirstConfirmedMs": 1633.3
+      }
+    },
+    "yamaha_c5_progression": {
+      "default": {
+        "confirmedSequence": [
+          "C",
+          "G",
+          "Am",
+          "F"
+        ],
+        "confirmedTimesMs": [
+          {
+            "chord": "C",
+            "timeMs": 550
+          },
+          {
+            "chord": "G",
+            "timeMs": 1766.7
+          },
+          {
+            "chord": "Am",
+            "timeMs": 2983.3
+          },
+          {
+            "chord": "F",
+            "timeMs": 4100
+          },
+          {
+            "chord": "F",
+            "timeMs": 4966.7
+          }
+        ],
+        "advances": [
+          {
+            "timeMs": 616.7,
+            "type": "next",
+            "completed": false
+          },
+          {
+            "timeMs": 1833.3,
+            "type": "next",
+            "completed": false
+          },
+          {
+            "timeMs": 3050,
+            "type": "next",
+            "completed": false
+          },
+          {
+            "timeMs": 4166.7,
+            "type": "complete",
+            "completed": true
+          }
+        ],
+        "ghostChords": [],
+        "sessionCompleted": true,
+        "sessionMisplays": 0
+      },
+      "clp845": {
+        "confirmedSequence": [
+          "C",
+          "G",
+          "Am",
+          "F"
+        ],
+        "confirmedTimesMs": [
+          {
+            "chord": "C",
+            "timeMs": 566.7
+          },
+          {
+            "chord": "G",
+            "timeMs": 1766.7
+          },
+          {
+            "chord": "Am",
+            "timeMs": 3016.7
+          },
+          {
+            "chord": "F",
+            "timeMs": 4100
+          }
+        ],
+        "advances": [
+          {
+            "timeMs": 633.3,
+            "type": "next",
+            "completed": false
+          },
+          {
+            "timeMs": 1833.3,
+            "type": "next",
+            "completed": false
+          },
+          {
+            "timeMs": 3083.3,
+            "type": "next",
+            "completed": false
+          },
+          {
+            "timeMs": 4166.7,
+            "type": "complete",
+            "completed": true
+          }
+        ],
+        "ghostChords": [],
+        "sessionCompleted": true,
+        "sessionMisplays": 0
+      }
+    }
+  }
+}

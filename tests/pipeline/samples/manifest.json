@@ -1,0 +1,231 @@
+{
+  "sampleRate": 48000,
+  "clips": [
+    {
+      "file": "01_yamaha_c5_c_major_noisy.wav",
+      "description": "Yamaha C5 (Salamander v12) C major [C2,C3,G3,C4,E4,G4] + real pedalD1 thump + 30Hz rumble + >4.5kHz/5.5kHz hiss",
+      "durationSec": 1.5,
+      "rms": 0.166252,
+      "sha256": "7c9a918c45dc739bebab65e6fe421d95a452b66fff566734e439546f472517ae"
+    },
+    {
+      "file": "02_yamaha_c5_g_major_h3.wav",
+      "description": "Yamaha C5 (Salamander v12) G major [G2,G3,B3,D4,G4] + sympathetic resonance + 28Hz rumble (B3 H3=F#5 test)",
+      "durationSec": 1.5,
+      "rms": 0.114842,
+      "sha256": "c46d7e2688dcc3cf8d3d320ec90f83cdbf975c25ec772898a3961c9dfb47c0c5"
+    },
+    {
+      "file": "03_steinway_slash_g_over_b.wav",
+      "description": "Steinway Model B (UIowa MIS native chromatic, 0 pitch-shift) G/B [B2,D3,G3,B3,D4]",
+      "durationSec": 1.5,
+      "rms": 0.115297,
+      "sha256": "7fe98c82037b3d74e9a5448cefffe7a947c9d6a4d9c992861312c16acb5421e1"
+    },
+    {
+      "file": "04_steinway_passband_c2_e6.wav",
+      "description": "Steinway Model B (UIowa MIS native) C2(65.4Hz)+C4+G4+E6(1318.5Hz) + 25/38Hz thump + 5000/6800Hz hiss",
+      "durationSec": 1.5,
+      "rms": 0.215495,
+      "sha256": "cf64bf71db535ff21f5304884bed7f8044b3bb8c263e8d1c673d37dd86177d11"
+    },
+    {
+      "file": "05_room_noise_and_hiss.wav",
+      "description": "Broadband room noise + 32Hz HVAC rumble + >4.5kHz hiss (0-1.2s moderate, 1.25-2.35s quiet -68dB crest-gate test)",
+      "durationSec": 2.4,
+      "rms": 0.114372,
+      "sha256": "c279423cc9f6536b5d8d6aa3feb61618d5d639ddccbd0324beb32d41d1831acf"
+    },
+    {
+      "file": "06_yamaha_c5_temporal_blip_and_sticky.wav",
+      "description": "Yamaha C5 temporal stress: block C (0.2-1.4s) -> silence -> noise+30Hz (1.9-2.38s) -> 110ms F blip (2.5s) -> 110ms F#4 stray (3.0s) -> block G (3.5-4.7s)",
+      "durationSec": 5.6,
+      "rms": 0.083005,
+      "sha256": "eeef0303cebc496b4b1542a7c8d6a7227ac8c6353f1703c9284581e1741c3a68"
+    },
+    {
+      "file": "07_yamaha_c5_arpeggio_c.wav",
+      "description": "Yamaha C5 broken arpeggio C major: C3@0.2s, E3@0.5s, G3@0.8s, C4@1.1s sustaining to 2.3s",
+      "durationSec": 2.5,
+      "rms": 0.144406,
+      "sha256": "026c721d8125e975a381f89504e5e0abb45731f31838f1120922227398de324e"
+    },
+    {
+      "file": "08_yamaha_c5_clp845_progression.wav",
+      "description": "Yamaha C5 C->G->Am->F progression with real sympathetic resonance + subtle 30Hz floor rumble",
+      "durationSec": 5.4,
+      "rms": 0.108238,
+      "sha256": "94d6fb3c2acdbb290a1ade1fe3217916a891234cd9b0f80e1d08de00e48a6976"
+    }
+  ],
+  "sources": [
+    {
+      "collection": "Salamander Grand Piano v3 (Yamaha C5 Concert Grand, 48 kHz 24-bit)",
+      "label": "C2v12.flac",
+      "url": "https://raw.githubusercontent.com/sfzinstruments/SalamanderGrandPiano/master/Samples/C2v12.flac",
+      "sha256": "dcbafcb704b7e1555b50b587269e7436769ac8c8fbb9234b1e2c3e84512c5ff8",
+      "license": "CC-BY 3.0 (Alexander Holm)"
+    },
+    {
+      "collection": "Salamander Grand Piano v3 (Yamaha C5 Concert Grand, 48 kHz 24-bit)",
+      "label": "C3v12.flac",
+      "url": "https://raw.githubusercontent.com/sfzinstruments/SalamanderGrandPiano/master/Samples/C3v12.flac",
+      "sha256": "1250eceb6bc80b2a4559f5d15834a19b357f6f8695412445f0c292abcf9e3d78",
+      "license": "CC-BY 3.0 (Alexander Holm)"
+    },
+    {
+      "collection": "Salamander Grand Piano v3 (Yamaha C5 Concert Grand, 48 kHz 24-bit)",
+      "label": "F#3v12.flac",
+      "url": "https://raw.githubusercontent.com/sfzinstruments/SalamanderGrandPiano/master/Samples/F%233v12.flac",
+      "sha256": "230d44d27106f66b09095d279ea7e2ad65be50c50bfed3a8449942306c1a8dc7",
+      "license": "CC-BY 3.0 (Alexander Holm)"
+    },
+    {
+      "collection": "Salamander Grand Piano v3 (Yamaha C5 Concert Grand, 48 kHz 24-bit)",
+      "label": "C4v12.flac",
+      "url": "https://raw.githubusercontent.com/sfzinstruments/SalamanderGrandPiano/master/Samples/C4v12.flac",
+      "sha256": "21ebd25176ad28fabe364f22357cd8b7471b449c91b10ab4400c9c1408c74128",
+      "license": "CC-BY 3.0 (Alexander Holm)"
+    },
+    {
+      "collection": "Salamander Grand Piano v3 (Yamaha C5 Concert Grand, 48 kHz 24-bit)",
+      "label": "D#4v12.flac",
+      "url": "https://raw.githubusercontent.com/sfzinstruments/SalamanderGrandPiano/master/Samples/D%234v12.flac",
+      "sha256": "78bc671f77911b0750e5cf2b5377bea3f1615b64f97d209c5694433c673b0b31",
+      "license": "CC-BY 3.0 (Alexander Holm)"
+    },
+    {
+      "collection": "Salamander Grand Piano v3 (Yamaha C5 Concert Grand, 48 kHz 24-bit)",
+      "label": "F#4v12.flac",
+      "url": "https://raw.githubusercontent.com/sfzinstruments/SalamanderGrandPiano/master/Samples/F%234v12.flac",
+      "sha256": "dd0d513f3187457ef1f7c5c2dcb274d6132df10ade225dba06a0f212bd499572",
+      "license": "CC-BY 3.0 (Alexander Holm)"
+    },
+    {
+      "collection": "Salamander Grand Piano v3 (Yamaha C5 Concert Grand, 48 kHz 24-bit)",
+      "label": "pedalD1.flac",
+      "url": "https://raw.githubusercontent.com/sfzinstruments/SalamanderGrandPiano/master/Samples/pedalD1.flac",
+      "sha256": "cbd65f1156cdca61cfd0e68dfa1e843fb20f5878b50e81bb5390a65a25305556",
+      "license": "CC-BY 3.0 (Alexander Holm)"
+    },
+    {
+      "collection": "Salamander Grand Piano v3 (Yamaha C5 Concert Grand, 48 kHz 24-bit)",
+      "label": "F#2v12.flac",
+      "url": "https://raw.githubusercontent.com/sfzinstruments/SalamanderGrandPiano/master/Samples/F%232v12.flac",
+      "sha256": "075f000a9bc1813c089fda2741a324ec63dafa56b02fa965f0c4aa92f480db9c",
+      "license": "CC-BY 3.0 (Alexander Holm)"
+    },
+    {
+      "collection": "Salamander Grand Piano v3 (Yamaha C5 Concert Grand, 48 kHz 24-bit)",
+      "label": "harmLF#2.flac",
+      "url": "https://raw.githubusercontent.com/sfzinstruments/SalamanderGrandPiano/master/Samples/harmLF%232.flac",
+      "sha256": "e714047d395497c55547aacd4827b3595f26f4a848eefcd9bb7568714949b055",
+      "license": "CC-BY 3.0 (Alexander Holm)"
+    },
+    {
+      "collection": "University of Iowa MIS Piano (Steinway & Sons Model B, 44.1 kHz 16-bit)",
+      "label": "Piano.mf.B2.aiff",
+      "url": "https://theremin.music.uiowa.edu/sound%20files/MIS/Piano_Other/piano/Piano.mf.B2.aiff",
+      "sha256": "156afd87ce8714edc92f7c81d40bc75d9de18fbbdd28ce385eefe9e80426254e",
+      "license": "Public Domain / Unrestricted (L. Fritts, UIowa EMS)"
+    },
+    {
+      "collection": "University of Iowa MIS Piano (Steinway & Sons Model B, 44.1 kHz 16-bit)",
+      "label": "Piano.mf.D3.aiff",
+      "url": "https://theremin.music.uiowa.edu/sound%20files/MIS/Piano_Other/piano/Piano.mf.D3.aiff",
+      "sha256": "16d31f05f130cac5d057cb29c251989fb2f12047245eb33ec09427d07a16557b",
+      "license": "Public Domain / Unrestricted (L. Fritts, UIowa EMS)"
+    },
+    {
+      "collection": "University of Iowa MIS Piano (Steinway & Sons Model B, 44.1 kHz 16-bit)",
+      "label": "Piano.mf.G3.aiff",
+      "url": "https://theremin.music.uiowa.edu/sound%20files/MIS/Piano_Other/piano/Piano.mf.G3.aiff",
+      "sha256": "6ad72b234d9a33a8e04ed41f80e07a95defda1430552db66026898223b7a938e",
+      "license": "Public Domain / Unrestricted (L. Fritts, UIowa EMS)"
+    },
+    {
+      "collection": "University of Iowa MIS Piano (Steinway & Sons Model B, 44.1 kHz 16-bit)",
+      "label": "Piano.mf.B3.aiff",
+      "url": "https://theremin.music.uiowa.edu/sound%20files/MIS/Piano_Other/piano/Piano.mf.B3.aiff",
+      "sha256": "14b9b21000cead5ae95c25e2c21d9a7920efcefbda2b860715b76ae5d9553221",
+      "license": "Public Domain / Unrestricted (L. Fritts, UIowa EMS)"
+    },
+    {
+      "collection": "University of Iowa MIS Piano (Steinway & Sons Model B, 44.1 kHz 16-bit)",
+      "label": "Piano.mf.D4.aiff",
+      "url": "https://theremin.music.uiowa.edu/sound%20files/MIS/Piano_Other/piano/Piano.mf.D4.aiff",
+      "sha256": "0f5264652334906338dca950f69b063f6617bcfcef725cf2734127c6cb683e19",
+      "license": "Public Domain / Unrestricted (L. Fritts, UIowa EMS)"
+    },
+    {
+      "collection": "University of Iowa MIS Piano (Steinway & Sons Model B, 44.1 kHz 16-bit)",
+      "label": "Piano.mf.C2.aiff",
+      "url": "https://theremin.music.uiowa.edu/sound%20files/MIS/Piano_Other/piano/Piano.mf.C2.aiff",
+      "sha256": "a794e41d4a1f67265e6e67c1a91ef7e0ea5d85cf9cfebdb772c43c27c355ba5f",
+      "license": "Public Domain / Unrestricted (L. Fritts, UIowa EMS)"
+    },
+    {
+      "collection": "University of Iowa MIS Piano (Steinway & Sons Model B, 44.1 kHz 16-bit)",
+      "label": "Piano.mf.C4.aiff",
+      "url": "https://theremin.music.uiowa.edu/sound%20files/MIS/Piano_Other/piano/Piano.mf.C4.aiff",
+      "sha256": "1a7d8ddea94a3639fa58d79ebcc0b09b170b9c324811d2b705f97e278fdefac2",
+      "license": "Public Domain / Unrestricted (L. Fritts, UIowa EMS)"
+    },
+    {
+      "collection": "University of Iowa MIS Piano (Steinway & Sons Model B, 44.1 kHz 16-bit)",
+      "label": "Piano.mf.G4.aiff",
+      "url": "https://theremin.music.uiowa.edu/sound%20files/MIS/Piano_Other/piano/Piano.mf.G4.aiff",
+      "sha256": "0bf10e0279d77cec93fe3c6cc47c53c4bab6b650e342b7c4badfa9bc11b9c3e3",
+      "license": "Public Domain / Unrestricted (L. Fritts, UIowa EMS)"
+    },
+    {
+      "collection": "University of Iowa MIS Piano (Steinway & Sons Model B, 44.1 kHz 16-bit)",
+      "label": "Piano.mf.E6.aiff",
+      "url": "https://theremin.music.uiowa.edu/sound%20files/MIS/Piano_Other/piano/Piano.mf.E6.aiff",
+      "sha256": "04994729611273ff665c2ba996e58dad0932257fb69fc4eca8ecfb9c98a0ed3c",
+      "license": "Public Domain / Unrestricted (L. Fritts, UIowa EMS)"
+    },
+    {
+      "collection": "Salamander Grand Piano v3 (Yamaha C5 Concert Grand, 48 kHz 24-bit)",
+      "label": "D#3v12.flac",
+      "url": "https://raw.githubusercontent.com/sfzinstruments/SalamanderGrandPiano/master/Samples/D%233v12.flac",
+      "sha256": "0681df11bb97982d3c29da9ad543f19ed412829677ea3e12a2152dcb4d921f9a",
+      "license": "CC-BY 3.0 (Alexander Holm)"
+    },
+    {
+      "collection": "Salamander Grand Piano v3 (Yamaha C5 Concert Grand, 48 kHz 24-bit)",
+      "label": "A3v12.flac",
+      "url": "https://raw.githubusercontent.com/sfzinstruments/SalamanderGrandPiano/master/Samples/A3v12.flac",
+      "sha256": "d1fbc87c103c7c04ed6620156f6716c3b3862af36e6368e02bbf8886576b739e",
+      "license": "CC-BY 3.0 (Alexander Holm)"
+    },
+    {
+      "collection": "Salamander Grand Piano v3 (Yamaha C5 Concert Grand, 48 kHz 24-bit)",
+      "label": "harmLC3.flac",
+      "url": "https://raw.githubusercontent.com/sfzinstruments/SalamanderGrandPiano/master/Samples/harmLC3.flac",
+      "sha256": "4133db0ebced0a801c3c25ff97c40f6cb83a000a2c14eb9596c374367b4bb95f",
+      "license": "CC-BY 3.0 (Alexander Holm)"
+    },
+    {
+      "collection": "Salamander Grand Piano v3 (Yamaha C5 Concert Grand, 48 kHz 24-bit)",
+      "label": "A2v12.flac",
+      "url": "https://raw.githubusercontent.com/sfzinstruments/SalamanderGrandPiano/master/Samples/A2v12.flac",
+      "sha256": "f51451e0661c762b600b0f8f535f74dd8d73c41de1a228abbd037e5cc1783c0e",
+      "license": "CC-BY 3.0 (Alexander Holm)"
+    },
+    {
+      "collection": "Salamander Grand Piano v3 (Yamaha C5 Concert Grand, 48 kHz 24-bit)",
+      "label": "harmLA2.flac",
+      "url": "https://raw.githubusercontent.com/sfzinstruments/SalamanderGrandPiano/master/Samples/harmLA2.flac",
+      "sha256": "c9dc35931473b4773641f7b20a135584395ea4dd42604d121c08fea03f04f4d9",
+      "license": "CC-BY 3.0 (Alexander Holm)"
+    },
+    {
+      "collection": "Salamander Grand Piano v3 (Yamaha C5 Concert Grand, 48 kHz 24-bit)",
+      "label": "harmLF#3.flac",
+      "url": "https://raw.githubusercontent.com/sfzinstruments/SalamanderGrandPiano/master/Samples/harmLF%233.flac",
+      "sha256": "999d6eee587854f78a18d8b4ec8c085c9e8c5f7acb079639206ae9994c2e94c7",
+      "license": "CC-BY 3.0 (Alexander Holm)"
+    }
+  ]
+}

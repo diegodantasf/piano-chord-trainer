@@ -1,0 +1,379 @@
+{
+  "clips": {
+    "yamaha_c5_c_major_noisy": {
+      "default": {
+        "chroma": {
+          "C": 1,
+          "C#": 0,
+          "D": 0.0282,
+          "D#": 0,
+          "E": 0.4918,
+          "F": 0,
+          "F#": 0,
+          "G": 0.5932,
+          "G#": 0,
+          "A": 0,
+          "A#": 0,
+          "B": 0
+        },
+        "chordToneMin": 0.4918,
+        "chordToneAvg": 0.695,
+        "nonChordToneMax": 0.0282,
+        "worstNonChordNote": "D",
+        "separationRatio": 17.44,
+        "rawPcEnergy": {
+          "C": 0.011001,
+          "C#": 0,
+          "D": 0.000177,
+          "D#": 0,
+          "E": 0.005621,
+          "F": 0,
+          "F#": 0,
+          "G": 0.006849,
+          "G#": 0,
+          "A": 0,
+          "A#": 0,
+          "B": 0
+        },
+        "lowestBassPc": 0,
+        "lowestBassNote": "C",
+        "lowestBassMidi": 48,
+        "activeMidis": [
+          48,
+          60,
+          64,
+          67,
+          72,
+          76,
+          79
+        ]
+      },
+      "clp845": {
+        "chroma": {
+          "C": 1,
+          "C#": 0,
+          "D": 0,
+          "D#": 0.0865,
+          "E": 0.6981,
+          "F": 0,
+          "F#": 0.0369,
+          "G": 0.7187,
+          "G#": 0,
+          "A": 0,
+          "A#": 0,
+          "B": 0
+        },
+        "chordToneMin": 0.6981,
+        "chordToneAvg": 0.8056,
+        "nonChordToneMax": 0.0865,
+        "worstNonChordNote": "D#",
+        "separationRatio": 8.07,
+        "rawPcEnergy": {
+          "C": 0.009729,
+          "C#": 0,
+          "D": 0,
+          "D#": 0.000199,
+          "E": 0.007087,
+          "F": 0,
+          "F#": 0.000101,
+          "G": 0.006555,
+          "G#": 0,
+          "A": 0,
+          "A#": 0,
+          "B": 0
+        },
+        "lowestBassPc": 0,
+        "lowestBassNote": "C",
+        "lowestBassMidi": 48,
+        "activeMidis": [
+          48,
+          55,
+          60,
+          64,
+          67,
+          72
+        ]
+      }
+    },
+    "yamaha_c5_g_major_h3": {
+      "default": {
+        "chroma": {
+          "C": 0,
+          "C#": 0,
+          "D": 0.3037,
+          "D#": 0,
+          "E": 0,
+          "F": 0,
+          "F#": 0,
+          "G": 1,
+          "G#": 0,
+          "A": 0,
+          "A#": 0,
+          "B": 0.627
+        },
+        "chordToneMin": 0.3037,
+        "chordToneAvg": 0.6436,
+        "nonChordToneMax": 0,
+        "worstNonChordNote": "none",
+        "separationRatio": 30.37,
+        "rawPcEnergy": {
+          "C": 0,
+          "C#": 0,
+          "D": 0.00641,
+          "D#": 0,
+          "E": 0,
+          "F": 0,
+          "F#": 0,
+          "G": 0.020066,
+          "G#": 0,
+          "A": 0,
+          "A#": 0,
+          "B": 0.013988
+        },
+        "lowestBassPc": 7,
+        "lowestBassNote": "G",
+        "lowestBassMidi": 43,
+        "activeMidis": [
+          43,
+          55,
+          59,
+          62,
+          67,
+          71,
+          79
+        ]
+      },
+      "clp845": {
+        "chroma": {
+          "C": 0,
+          "C#": 0,
+          "D": 0.4339,
+          "D#": 0,
+          "E": 0,
+          "F": 0,
+          "F#": 0,
+          "G": 1,
+          "G#": 0,
+          "A": 0,
+          "A#": 0,
+          "B": 0.7723
+        },
+        "chordToneMin": 0.4339,
+        "chordToneAvg": 0.7354,
+        "nonChordToneMax": 0,
+        "worstNonChordNote": "none",
+        "separationRatio": 43.39,
+        "rawPcEnergy": {
+          "C": 0,
+          "C#": 0,
+          "D": 0.005036,
+          "D#": 0,
+          "E": 0,
+          "F": 0,
+          "F#": 0,
+          "G": 0.01652,
+          "G#": 0,
+          "A": 0,
+          "A#": 0,
+          "B": 0.011809
+        },
+        "lowestBassPc": 7,
+        "lowestBassNote": "G",
+        "lowestBassMidi": 43,
+        "activeMidis": [
+          43,
+          59,
+          62,
+          67,
+          71,
+          79
+        ]
+      }
+    },
+    "steinway_slash_g_over_b": {
+      "default": {
+        "chroma": {
+          "C": 0,
+          "C#": 0,
+          "D": 1,
+          "D#": 0.0628,
+          "E": 0,
+          "F": 0,
+          "F#": 0,
+          "G": 0.7711,
+          "G#": 0,
+          "A": 0.1943,
+          "A#": 0,
+          "B": 0.8163
+        },
+        "chordToneMin": 0.7711,
+        "chordToneAvg": 0.8625,
+        "nonChordToneMax": 0.1943,
+        "worstNonChordNote": "A",
+        "separationRatio": 3.97,
+        "rawPcEnergy": {
+          "C": 0,
+          "C#": 0,
+          "D": 0.022645,
+          "D#": 0.000978,
+          "E": 0,
+          "F": 0,
+          "F#": 0,
+          "G": 0.015351,
+          "G#": 0,
+          "A": 0.00266,
+          "A#": 0,
+          "B": 0.016965
+        },
+        "lowestBassPc": 11,
+        "lowestBassNote": "B",
+        "lowestBassMidi": 47,
+        "activeMidis": [
+          50,
+          55,
+          59,
+          62,
+          67,
+          71,
+          74
+        ]
+      },
+      "clp845": {
+        "chroma": {
+          "C": 0,
+          "C#": 0,
+          "D": 1,
+          "D#": 0,
+          "E": 0,
+          "F": 0,
+          "F#": 0,
+          "G": 0.7853,
+          "G#": 0,
+          "A": 0.2574,
+          "A#": 0,
+          "B": 0.8816
+        },
+        "chordToneMin": 0.7853,
+        "chordToneAvg": 0.889,
+        "nonChordToneMax": 0.2574,
+        "worstNonChordNote": "A",
+        "separationRatio": 3.05,
+        "rawPcEnergy": {
+          "C": 0,
+          "C#": 0,
+          "D": 0.021483,
+          "D#": 0,
+          "E": 0,
+          "F": 0,
+          "F#": 0,
+          "G": 0.013571,
+          "G#": 0,
+          "A": 0.002213,
+          "A#": 0,
+          "B": 0.016796
+        },
+        "lowestBassPc": 11,
+        "lowestBassNote": "B",
+        "lowestBassMidi": 47,
+        "activeMidis": [
+          50,
+          55,
+          59,
+          62,
+          67,
+          71
+        ]
+      }
+    },
+    "steinway_passband_c2_e6": {
+      "default": {
+        "chroma": {
+          "C": 1,
+          "C#": 0,
+          "D": 0,
+          "D#": 0,
+          "E": 0.334,
+          "F": 0,
+          "F#": 0,
+          "G": 0.4731,
+          "G#": 0,
+          "A": 0,
+          "A#": 0.1755,
+          "B": 0
+        },
+        "chordToneMin": 0.334,
+        "chordToneAvg": 0.6024,
+        "nonChordToneMax": 0.1755,
+        "worstNonChordNote": "A#",
+        "separationRatio": 1.9,
+        "rawPcEnergy": {
+          "C": 0.017269,
+          "C#": 0,
+          "D": 0,
+          "D#": 0,
+          "E": 0.004206,
+          "F": 0,
+          "F#": 0,
+          "G": 0.005734,
+          "G#": 0,
+          "A": 0,
+          "A#": 0.001875,
+          "B": 0
+        },
+        "lowestBassPc": 0,
+        "lowestBassNote": "C",
+        "lowestBassMidi": 48,
+        "activeMidis": [
+          55,
+          60,
+          64,
+          67
+        ]
+      },
+      "clp845": {
+        "chroma": {
+          "C": 1,
+          "C#": 0,
+          "D": 0,
+          "D#": 0,
+          "E": 0.4173,
+          "F": 0,
+          "F#": 0.0358,
+          "G": 0.4911,
+          "G#": 0,
+          "A": 0,
+          "A#": 0.2176,
+          "B": 0
+        },
+        "chordToneMin": 0.4173,
+        "chordToneAvg": 0.6361,
+        "nonChordToneMax": 0.2176,
+        "worstNonChordNote": "A#",
+        "separationRatio": 1.92,
+        "rawPcEnergy": {
+          "C": 0.016908,
+          "C#": 0,
+          "D": 0,
+          "D#": 0,
+          "E": 0.003867,
+          "F": 0,
+          "F#": 0.000131,
+          "G": 0.00435,
+          "G#": 0,
+          "A": 0,
+          "A#": 0.001208,
+          "B": 0
+        },
+        "lowestBassPc": 0,
+        "lowestBassNote": "C",
+        "lowestBassMidi": 48,
+        "activeMidis": [
+          55,
+          60,
+          64,
+          67
+        ]
+      }
+    }
+  }
+}

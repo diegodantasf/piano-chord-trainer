@@ -1,0 +1,714 @@
+{
+  "clips": {
+    "yamaha_c5_c_major_noisy": {
+      "default": {
+        "topCleanNotePeaks": [
+          {
+            "midi": 60,
+            "note": "C4",
+            "amp": 1.0101
+          },
+          {
+            "midi": 72,
+            "note": "C5",
+            "amp": 0.8519
+          },
+          {
+            "midi": 48,
+            "note": "C3",
+            "amp": 0.7203
+          },
+          {
+            "midi": 67,
+            "note": "G4",
+            "amp": 0.6288
+          },
+          {
+            "midi": 64,
+            "note": "E4",
+            "amp": 0.5161
+          },
+          {
+            "midi": 76,
+            "note": "E5",
+            "amp": 0.256
+          },
+          {
+            "midi": 79,
+            "note": "G5",
+            "amp": 0.2436
+          },
+          {
+            "midi": 55,
+            "note": "G3",
+            "amp": 0.1245
+          },
+          {
+            "midi": 84,
+            "note": "C6",
+            "amp": 0.0883
+          },
+          {
+            "midi": 93,
+            "note": "A6",
+            "amp": 0.0602
+          },
+          {
+            "midi": 90,
+            "note": "F#6",
+            "amp": 0.0376
+          },
+          {
+            "midi": 86,
+            "note": "D6",
+            "amp": 0.037
+          }
+        ],
+        "overtoneAttenuation": {
+          "label": "E4_H3_B5",
+          "midi": 83,
+          "beforeAmp": 0.1802,
+          "afterAmp": 0,
+          "dropPct": 100
+        },
+        "coreToneRetention": {
+          "C3": {
+            "before": 0.7203,
+            "after": 0.7203,
+            "retainRatio": 1
+          },
+          "G3": {
+            "before": 0.198,
+            "after": 0.1245,
+            "retainRatio": 0.629
+          },
+          "C4": {
+            "before": 1.0101,
+            "after": 1.0101,
+            "retainRatio": 1
+          },
+          "E4": {
+            "before": 0.6508,
+            "after": 0.5161,
+            "retainRatio": 0.793
+          },
+          "G4": {
+            "before": 1.0726,
+            "after": 0.6288,
+            "retainRatio": 0.586
+          }
+        }
+      },
+      "clp845": {
+        "topCleanNotePeaks": [
+          {
+            "midi": 60,
+            "note": "C4",
+            "amp": 0.8933
+          },
+          {
+            "midi": 48,
+            "note": "C3",
+            "amp": 0.7197
+          },
+          {
+            "midi": 64,
+            "note": "E4",
+            "amp": 0.6507
+          },
+          {
+            "midi": 67,
+            "note": "G4",
+            "amp": 0.6019
+          },
+          {
+            "midi": 72,
+            "note": "C5",
+            "amp": 0.5686
+          },
+          {
+            "midi": 55,
+            "note": "G3",
+            "amp": 0.1963
+          },
+          {
+            "midi": 93,
+            "note": "A6",
+            "amp": 0.0581
+          },
+          {
+            "midi": 90,
+            "note": "F#6",
+            "amp": 0.0331
+          },
+          {
+            "midi": 39,
+            "note": "D#2",
+            "amp": 0.0223
+          },
+          {
+            "midi": 79,
+            "note": "G5",
+            "amp": 0.0207
+          },
+          {
+            "midi": 87,
+            "note": "D#6",
+            "amp": 0.018
+          },
+          {
+            "midi": 76,
+            "note": "E5",
+            "amp": 0.0138
+          }
+        ],
+        "overtoneAttenuation": {
+          "label": "E4_H3_B5",
+          "midi": 83,
+          "beforeAmp": 0.1787,
+          "afterAmp": 0,
+          "dropPct": 100
+        },
+        "coreToneRetention": {
+          "C3": {
+            "before": 0.7197,
+            "after": 0.7197,
+            "retainRatio": 1
+          },
+          "G3": {
+            "before": 0.1963,
+            "after": 0.1963,
+            "retainRatio": 1
+          },
+          "C4": {
+            "before": 1.0084,
+            "after": 0.8933,
+            "retainRatio": 0.886
+          },
+          "E4": {
+            "before": 0.6507,
+            "after": 0.6507,
+            "retainRatio": 1
+          },
+          "G4": {
+            "before": 1.0701,
+            "after": 0.6019,
+            "retainRatio": 0.562
+          }
+        }
+      }
+    },
+    "yamaha_c5_g_major_h3": {
+      "default": {
+        "topCleanNotePeaks": [
+          {
+            "midi": 67,
+            "note": "G4",
+            "amp": 1.081
+          },
+          {
+            "midi": 43,
+            "note": "G2",
+            "amp": 0.9806
+          },
+          {
+            "midi": 71,
+            "note": "B4",
+            "amp": 0.7535
+          },
+          {
+            "midi": 79,
+            "note": "G5",
+            "amp": 0.7091
+          },
+          {
+            "midi": 59,
+            "note": "B3",
+            "amp": 0.6365
+          },
+          {
+            "midi": 62,
+            "note": "D4",
+            "amp": 0.3453
+          },
+          {
+            "midi": 55,
+            "note": "G3",
+            "amp": 0.2406
+          },
+          {
+            "midi": 91,
+            "note": "G6",
+            "amp": 0.121
+          },
+          {
+            "midi": 86,
+            "note": "D6",
+            "amp": 0.0782
+          },
+          {
+            "midi": 96,
+            "note": "C7",
+            "amp": 0.0607
+          },
+          {
+            "midi": 83,
+            "note": "B5",
+            "amp": 0.0237
+          },
+          {
+            "midi": 92,
+            "note": "G#6",
+            "amp": 0.0107
+          }
+        ],
+        "overtoneAttenuation": {
+          "label": "B3_H3_Fs5",
+          "midi": 78,
+          "beforeAmp": 0.0784,
+          "afterAmp": 0,
+          "dropPct": 100
+        },
+        "coreToneRetention": {
+          "G2": {
+            "before": 0.9806,
+            "after": 0.9806,
+            "retainRatio": 1
+          },
+          "G3": {
+            "before": 0.2406,
+            "after": 0.2406,
+            "retainRatio": 1
+          },
+          "B3": {
+            "before": 0.6365,
+            "after": 0.6365,
+            "retainRatio": 1
+          },
+          "D4": {
+            "before": 0.816,
+            "after": 0.3453,
+            "retainRatio": 0.423
+          },
+          "G4": {
+            "before": 1.081,
+            "after": 1.081,
+            "retainRatio": 1
+          }
+        }
+      },
+      "clp845": {
+        "topCleanNotePeaks": [
+          {
+            "midi": 43,
+            "note": "G2",
+            "amp": 0.9726
+          },
+          {
+            "midi": 67,
+            "note": "G4",
+            "amp": 0.8899
+          },
+          {
+            "midi": 59,
+            "note": "B3",
+            "amp": 0.6362
+          },
+          {
+            "midi": 71,
+            "note": "B4",
+            "amp": 0.4976
+          },
+          {
+            "midi": 79,
+            "note": "G5",
+            "amp": 0.4261
+          },
+          {
+            "midi": 62,
+            "note": "D4",
+            "amp": 0.2713
+          },
+          {
+            "midi": 55,
+            "note": "G3",
+            "amp": 0.084
+          },
+          {
+            "midi": 96,
+            "note": "C7",
+            "amp": 0.017
+          },
+          {
+            "midi": 92,
+            "note": "G#6",
+            "amp": 0.009
+          },
+          {
+            "midi": 45,
+            "note": "A2",
+            "amp": 0.0083
+          },
+          {
+            "midi": 69,
+            "note": "A4",
+            "amp": 0.0071
+          },
+          {
+            "midi": 73,
+            "note": "C#5",
+            "amp": 0.0068
+          }
+        ],
+        "overtoneAttenuation": {
+          "label": "B3_H3_Fs5",
+          "midi": 78,
+          "beforeAmp": 0.078,
+          "afterAmp": 0,
+          "dropPct": 100
+        },
+        "coreToneRetention": {
+          "G2": {
+            "before": 0.9726,
+            "after": 0.9726,
+            "retainRatio": 1
+          },
+          "G3": {
+            "before": 0.2396,
+            "after": 0.084,
+            "retainRatio": 0.35
+          },
+          "B3": {
+            "before": 0.6362,
+            "after": 0.6362,
+            "retainRatio": 1
+          },
+          "D4": {
+            "before": 0.816,
+            "after": 0.2713,
+            "retainRatio": 0.332
+          },
+          "G4": {
+            "before": 1.0784,
+            "after": 0.8899,
+            "retainRatio": 0.825
+          }
+        }
+      }
+    },
+    "steinway_slash_g_over_b": {
+      "default": {
+        "topCleanNotePeaks": [
+          {
+            "midi": 62,
+            "note": "D4",
+            "amp": 1.0367
+          },
+          {
+            "midi": 59,
+            "note": "B3",
+            "amp": 0.7766
+          },
+          {
+            "midi": 67,
+            "note": "G4",
+            "amp": 0.7027
+          },
+          {
+            "midi": 71,
+            "note": "B4",
+            "amp": 0.6413
+          },
+          {
+            "midi": 55,
+            "note": "G3",
+            "amp": 0.4925
+          },
+          {
+            "midi": 74,
+            "note": "D5",
+            "amp": 0.4384
+          },
+          {
+            "midi": 50,
+            "note": "D3",
+            "amp": 0.3323
+          },
+          {
+            "midi": 89,
+            "note": "F6",
+            "amp": 0.1438
+          },
+          {
+            "midi": 79,
+            "note": "G5",
+            "amp": 0.135
+          },
+          {
+            "midi": 87,
+            "note": "D#6",
+            "amp": 0.1244
+          },
+          {
+            "midi": 69,
+            "note": "A4",
+            "amp": 0.1218
+          },
+          {
+            "midi": 81,
+            "note": "A5",
+            "amp": 0.0628
+          }
+        ],
+        "coreToneRetention": {
+          "B2": {
+            "before": 0.0469,
+            "after": 0.0469,
+            "retainRatio": 1
+          },
+          "D3": {
+            "before": 0.3323,
+            "after": 0.3323,
+            "retainRatio": 1
+          },
+          "G3": {
+            "before": 0.4925,
+            "after": 0.4925,
+            "retainRatio": 1
+          },
+          "B3": {
+            "before": 0.7766,
+            "after": 0.7766,
+            "retainRatio": 1
+          },
+          "D4": {
+            "before": 1.0367,
+            "after": 1.0367,
+            "retainRatio": 1
+          }
+        }
+      },
+      "clp845": {
+        "topCleanNotePeaks": [
+          {
+            "midi": 62,
+            "note": "D4",
+            "amp": 0.9835
+          },
+          {
+            "midi": 59,
+            "note": "B3",
+            "amp": 0.7689
+          },
+          {
+            "midi": 67,
+            "note": "G4",
+            "amp": 0.6213
+          },
+          {
+            "midi": 55,
+            "note": "G3",
+            "amp": 0.4882
+          },
+          {
+            "midi": 71,
+            "note": "B4",
+            "amp": 0.3749
+          },
+          {
+            "midi": 50,
+            "note": "D3",
+            "amp": 0.332
+          },
+          {
+            "midi": 69,
+            "note": "A4",
+            "amp": 0.1013
+          },
+          {
+            "midi": 74,
+            "note": "D5",
+            "amp": 0.0495
+          },
+          {
+            "midi": 47,
+            "note": "B2",
+            "amp": 0.0466
+          },
+          {
+            "midi": 94,
+            "note": "A#6",
+            "amp": 0.0337
+          },
+          {
+            "midi": 85,
+            "note": "C#6",
+            "amp": 0.0148
+          },
+          {
+            "midi": 53,
+            "note": "F3",
+            "amp": 0.0064
+          }
+        ],
+        "coreToneRetention": {
+          "B2": {
+            "before": 0.0466,
+            "after": 0.0466,
+            "retainRatio": 1
+          },
+          "D3": {
+            "before": 0.332,
+            "after": 0.332,
+            "retainRatio": 1
+          },
+          "G3": {
+            "before": 0.4882,
+            "after": 0.4882,
+            "retainRatio": 1
+          },
+          "B3": {
+            "before": 0.7764,
+            "after": 0.7689,
+            "retainRatio": 0.99
+          },
+          "D4": {
+            "before": 1.0366,
+            "after": 0.9835,
+            "retainRatio": 0.949
+          }
+        }
+      }
+    },
+    "steinway_passband_c2_e6": {
+      "default": {
+        "topCleanNotePeaks": [
+          {
+            "midi": 60,
+            "note": "C4",
+            "amp": 1.087
+          },
+          {
+            "midi": 67,
+            "note": "G4",
+            "amp": 0.3609
+          },
+          {
+            "midi": 55,
+            "note": "G3",
+            "amp": 0.2742
+          },
+          {
+            "midi": 64,
+            "note": "E4",
+            "amp": 0.2647
+          },
+          {
+            "midi": 72,
+            "note": "C5",
+            "amp": 0.213
+          },
+          {
+            "midi": 88,
+            "note": "E6",
+            "amp": 0.2108
+          },
+          {
+            "midi": 48,
+            "note": "C3",
+            "amp": 0.1322
+          },
+          {
+            "midi": 70,
+            "note": "A#4",
+            "amp": 0.118
+          },
+          {
+            "midi": 84,
+            "note": "C6",
+            "amp": 0.0644
+          },
+          {
+            "midi": 90,
+            "note": "F#6",
+            "amp": 0.0298
+          },
+          {
+            "midi": 36,
+            "note": "C2",
+            "amp": 0.0235
+          },
+          {
+            "midi": 96,
+            "note": "C7",
+            "amp": 0.0193
+          }
+        ]
+      },
+      "clp845": {
+        "topCleanNotePeaks": [
+          {
+            "midi": 60,
+            "note": "C4",
+            "amp": 1.0643
+          },
+          {
+            "midi": 55,
+            "note": "G3",
+            "amp": 0.2738
+          },
+          {
+            "midi": 64,
+            "note": "E4",
+            "amp": 0.2434
+          },
+          {
+            "midi": 67,
+            "note": "G4",
+            "amp": 0.204
+          },
+          {
+            "midi": 48,
+            "note": "C3",
+            "amp": 0.1319
+          },
+          {
+            "midi": 70,
+            "note": "A#4",
+            "amp": 0.0761
+          },
+          {
+            "midi": 90,
+            "note": "F#6",
+            "amp": 0.0294
+          },
+          {
+            "midi": 36,
+            "note": "C2",
+            "amp": 0.0233
+          },
+          {
+            "midi": 96,
+            "note": "C7",
+            "amp": 0.0175
+          },
+          {
+            "midi": 87,
+            "note": "D#6",
+            "amp": 0.0125
+          },
+          {
+            "midi": 62,
+            "note": "D4",
+            "amp": 0.0122
+          },
+          {
+            "midi": 68,
+            "note": "G#4",
+            "amp": 0.0114
+          }
+        ]
+      }
+    }
+  }
+}

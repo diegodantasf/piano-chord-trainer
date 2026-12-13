@@ -1,0 +1,314 @@
+{
+  "fftSize": 16384,
+  "clips": {
+    "yamaha_c5_c_major_noisy": {
+      "file": "01_yamaha_c5_c_major_noisy.wav",
+      "sampleRate": 48000,
+      "windowEndSec": 0.45,
+      "rms": 0.17886,
+      "bandEnergyDb": {
+        "sub52Hz": -26.62,
+        "pass52to3000Hz": -29.82,
+        "above3000Hz": -32.14
+      },
+      "probesDb": {
+        "thump_30Hz": -29.25,
+        "C2_65Hz": -65.63,
+        "C4_262Hz": -39.26,
+        "E4_330Hz": -43.9,
+        "G4_392Hz": -39.32,
+        "E4_H3_988Hz": -52.96,
+        "hiss_5500Hz": -37.09
+      },
+      "topPeaks": [
+        {
+          "freqHz": 30,
+          "db": -28.96
+        },
+        {
+          "freqHz": 5500,
+          "db": -36.57
+        },
+        {
+          "freqHz": 391.4,
+          "db": -38.57
+        },
+        {
+          "freqHz": 261.3,
+          "db": -39.11
+        },
+        {
+          "freqHz": 6800,
+          "db": -40.43
+        },
+        {
+          "freqHz": 523.2,
+          "db": -40.65
+        },
+        {
+          "freqHz": 130.7,
+          "db": -42.1
+        },
+        {
+          "freqHz": 329.8,
+          "db": -42.98
+        }
+      ]
+    },
+    "yamaha_c5_g_major_h3": {
+      "file": "02_yamaha_c5_g_major_h3.wav",
+      "sampleRate": 48000,
+      "windowEndSec": 0.45,
+      "rms": 0.16016,
+      "bandEnergyDb": {
+        "sub52Hz": -34.09,
+        "pass52to3000Hz": -25.06,
+        "above3000Hz": -54.85
+      },
+      "probesDb": {
+        "thump_28Hz": -37.3,
+        "G2_98Hz": -35.06,
+        "B3_247Hz": -38.76,
+        "D4_294Hz": -36.7,
+        "G4_392Hz": -34.63,
+        "B3_H3_740Hz": -56.68
+      },
+      "topPeaks": [
+        {
+          "freqHz": 391.4,
+          "db": -33.86
+        },
+        {
+          "freqHz": 97.7,
+          "db": -34.48
+        },
+        {
+          "freqHz": 494.2,
+          "db": -34.89
+        },
+        {
+          "freqHz": 28,
+          "db": -36.34
+        },
+        {
+          "freqHz": 293.7,
+          "db": -36.4
+        },
+        {
+          "freqHz": 783.6,
+          "db": -37.61
+        },
+        {
+          "freqHz": 246.8,
+          "db": -38.54
+        },
+        {
+          "freqHz": 1374.3,
+          "db": -43.67
+        }
+      ]
+    },
+    "steinway_slash_g_over_b": {
+      "file": "03_steinway_slash_g_over_b.wav",
+      "sampleRate": 48000,
+      "windowEndSec": 0.5,
+      "rms": 0.15878,
+      "bandEnergyDb": {
+        "sub52Hz": -76.97,
+        "pass52to3000Hz": -24.4,
+        "above3000Hz": -73.13
+      },
+      "probesDb": {
+        "B2_123Hz": -59.84,
+        "D3_147Hz": -42.88,
+        "G3_196Hz": -39.08,
+        "B3_247Hz": -35.67,
+        "D4_294Hz": -33.22
+      },
+      "topPeaks": [
+        {
+          "freqHz": 293.7,
+          "db": -32.9
+        },
+        {
+          "freqHz": 246.8,
+          "db": -35.4
+        },
+        {
+          "freqHz": 392.9,
+          "db": -36.1
+        },
+        {
+          "freqHz": 495,
+          "db": -36.9
+        },
+        {
+          "freqHz": 588.2,
+          "db": -37.55
+        },
+        {
+          "freqHz": 196.6,
+          "db": -39.03
+        },
+        {
+          "freqHz": 1181.1,
+          "db": -41.42
+        },
+        {
+          "freqHz": 1381.9,
+          "db": -41.89
+        }
+      ]
+    },
+    "steinway_passband_c2_e6": {
+      "file": "04_steinway_passband_c2_e6.wav",
+      "sampleRate": 48000,
+      "windowEndSec": 0.35,
+      "rms": 0.22789,
+      "bandEnergyDb": {
+        "sub52Hz": -23.78,
+        "pass52to3000Hz": -29.31,
+        "above3000Hz": -25.92
+      },
+      "probesDb": {
+        "thump_25Hz": -28.95,
+        "thump_38Hz": -30.74,
+        "C2_65Hz": -68.1,
+        "C4_262Hz": -35.99,
+        "G4_392Hz": -39.12,
+        "E6_1319Hz": -42.1,
+        "hiss_5000Hz": -31.24,
+        "hiss_6800Hz": -31.94
+      },
+      "topPeaks": [
+        {
+          "freqHz": 25,
+          "db": -27.91
+        },
+        {
+          "freqHz": 5000,
+          "db": -30.71
+        },
+        {
+          "freqHz": 38,
+          "db": -30.73
+        },
+        {
+          "freqHz": 6800,
+          "db": -31.91
+        },
+        {
+          "freqHz": 262,
+          "db": -35.21
+        },
+        {
+          "freqHz": 392.8,
+          "db": -39.09
+        },
+        {
+          "freqHz": 1326.2,
+          "db": -41.67
+        },
+        {
+          "freqHz": 458.7,
+          "db": -42.47
+        }
+      ]
+    },
+    "room_noise_moderate": {
+      "file": "05_room_noise_and_hiss.wav",
+      "sampleRate": 48000,
+      "windowEndSec": 0.6,
+      "rms": 0.16742,
+      "bandEnergyDb": {
+        "sub52Hz": -26.02,
+        "pass52to3000Hz": -36.98,
+        "above3000Hz": -32.39
+      },
+      "probesDb": {
+        "hvac_32Hz": -28.53,
+        "hiss_5500Hz": -38.02
+      },
+      "topPeaks": [
+        {
+          "freqHz": 32,
+          "db": -28.5
+        },
+        {
+          "freqHz": 5500,
+          "db": -37.46
+        },
+        {
+          "freqHz": 6800,
+          "db": -41.49
+        },
+        {
+          "freqHz": 49.3,
+          "db": -50.07
+        },
+        {
+          "freqHz": 14.5,
+          "db": -50.64
+        },
+        {
+          "freqHz": 106.4,
+          "db": -53.03
+        },
+        {
+          "freqHz": 75.1,
+          "db": -53.46
+        },
+        {
+          "freqHz": 204.8,
+          "db": -56.5
+        }
+      ]
+    },
+    "room_noise_quiet_loophole": {
+      "file": "05_room_noise_and_hiss.wav",
+      "sampleRate": 48000,
+      "windowEndSec": 1.8,
+      "rms": 0.01427,
+      "bandEnergyDb": {
+        "sub52Hz": -58.5,
+        "pass52to3000Hz": -49.28,
+        "above3000Hz": -52.34
+      },
+      "probesDb": {},
+      "topPeaks": [
+        {
+          "freqHz": 41.7,
+          "db": -65.44
+        },
+        {
+          "freqHz": 92.6,
+          "db": -65.76
+        },
+        {
+          "freqHz": 75.3,
+          "db": -66.45
+        },
+        {
+          "freqHz": 186.4,
+          "db": -67.25
+        },
+        {
+          "freqHz": 341.5,
+          "db": -68.75
+        },
+        {
+          "freqHz": 26.8,
+          "db": -69.06
+        },
+        {
+          "freqHz": 163.5,
+          "db": -69.64
+        },
+        {
+          "freqHz": 134.5,
+          "db": -69.88
+        }
+      ]
+    }
+  }
+}

@@ -146,6 +146,7 @@
   --text-sm: 0.8125rem;
   --text-base: 0.9375rem;
   --text-input: 1rem;
+  --text-title: 1.0625rem;
   --text-hero-compact: 1.625rem;
   --text-hero: clamp(2.125rem, 9.5vw, 2.75rem);
   --weight-regular: 400;

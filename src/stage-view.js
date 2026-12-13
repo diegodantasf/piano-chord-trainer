@@ -6,8 +6,7 @@
     throw new Error('ChordTheory module must be loaded before stage-view.js.');
   }
 
-  const { formatPc, midiOctave, parseChordToken } = Theory;
-  const INV_NAMES = ['Root pos', '1st inv', '2nd inv', '3rd inv'];
+  const { formatPc, midiOctave, parseChordToken, getSuggestedPianoMidis } = Theory;
 
   function formatBassLabel(bassPc, bassMidi, useFlats) {
     if (bassPc === -1) return '';
@@ -24,8 +23,8 @@
 
   // ===========================================================================
   // PRACTICE STAGE VIEW
-  // Owns sequence rail, target chord & pills, confirmed-gated sticky detector
-  // panel, synth chord pads, completion banner, and audio level meter DOM.
+  // Owns sequence rail, target chord & pills, prominent coaching banner,
+  // voicing guide UI, confirmed-gated sticky detector, synth pads & level meter.
   // ===========================================================================
   class StageView {
     constructor(el, { onSelectStep, onPadClick }) {
@@ -36,6 +35,7 @@
       this.targetNotePills = [];
       this.activeStepMiniBar = null;
       this.lastBadgeClass = '';
+      this.voicingButtons = Array.from(el.voicingSegmented.querySelectorAll('.voicing-btn'));
     }
 
     setDetectorState(state, pillText) {
@@ -46,6 +46,10 @@
         this.lastBadgeClass = badgeClass;
       }
       this.el.matchStatusPill.textContent = pillText;
+    }
+
+    setCoachingState(state) {
+      this.el.coachingBanner.dataset.coachState = state;
     }
 
     updateLevelMeter(rms) {
@@ -72,6 +76,8 @@
       this.el.completionStats.textContent = statsText;
       this.el.completionBanner.classList.remove('hidden');
       this.setDetectorState('match', 'Finished!');
+      this.setCoachingState('match');
+      this.el.feedbackHint.textContent = 'Sequence complete! Practice again or try the next progression.';
     }
 
     hideCompletion() {
@@ -140,6 +146,28 @@
       });
     }
 
+    updateVoicingUI(session, inversion) {
+      const target = session.currentTarget;
+      if (!target) return;
+      const maxInv = target.intervals.length;
+      const effectiveInv = ((inversion % maxInv) + maxInv) % maxInv;
+
+      this.voicingButtons.forEach((btn) => {
+        const idx = Number(btn.dataset.inversion);
+        const visible = idx < maxInv;
+        const active = visible && idx === effectiveInv;
+        btn.classList.toggle('hidden', !visible);
+        btn.classList.toggle('is-active', active);
+        btn.setAttribute('aria-pressed', String(active));
+      });
+
+      const useFlats = target.preferFlats || session.preferFlats;
+      const { midis } = getSuggestedPianoMidis(target, effectiveInv);
+      this.el.voicingNotesHint.textContent = midis
+        .map((m) => `${formatPc(m % 12, useFlats)}${midiOctave(m)}`)
+        .join(' – ');
+    }
+
     renderTargetChord(session, inversion, animatePop = false) {
       const target = session.currentTarget;
       if (!target) return;
@@ -153,7 +181,7 @@
         this.el.targetChordName.classList.add('pop-match');
       }
 
-      this.el.inversionLabel.textContent = INV_NAMES[inversion % target.intervals.length];
+      this.updateVoicingUI(session, inversion);
 
       this.el.targetNotesRow.innerHTML = '';
       this.targetNotePills = [];
@@ -226,6 +254,7 @@
         this.el.detectedBassReadout.textContent = '';
         this.el.confidenceReadout.textContent = '0%';
         this.setDetectorState('idle', 'Ready');
+        this.setCoachingState('ready');
         this.el.feedbackHint.textContent = mode === 'mic'
           ? 'Tap Listen to start'
           : 'Tap Start or a chord pad below';
@@ -248,25 +277,32 @@
 
         if (matchRes.match && snap.needReattack) {
           this.setDetectorState('live', `Re-strike ${target.displayName}`);
+          this.setCoachingState('live');
           this.el.feedbackHint.textContent = 'Same chord twice in a row — release briefly and strike again.';
         } else if (matchRes.match && playStyle === 'block' && snap.blockSyncState === 'rejected') {
           this.setDetectorState('warn', 'Play as block');
+          this.setCoachingState('warn');
           this.el.feedbackHint.textContent = 'Play as a block chord — strike keys together.';
         } else if (matchRes.match && playStyle === 'block' && snap.blockSyncState === 'waiting') {
           this.setDetectorState('live', 'Live');
+          this.setCoachingState('live');
           this.el.feedbackHint.textContent = `Strike all keys of ${target.displayName} together.`;
         } else if (matchRes.match) {
           this.setDetectorState('match', `Holding ${Math.round(holdPct)}%`);
+          this.setCoachingState('match');
           this.el.feedbackHint.textContent = `Great ${target.displayName}! Hold steady to lock in…`;
         } else if (snap.prevCompletedKey && confirmed.key === snap.prevCompletedKey) {
           this.setDetectorState('live', `Next: ${target.displayName}`);
+          this.setCoachingState('live');
           this.el.feedbackHint.textContent = `Great! Release ${detName} and play ${target.displayName}.`;
         } else if (matchRes.reason === 'wrong_bass') {
           this.setDetectorState('warn', 'Check bass note');
+          this.setCoachingState('warn');
           const wantBass = formatPc(target.slashBassPc, useFlats);
           this.el.feedbackHint.textContent = `Chord matches, but lowest note should be ${wantBass}.`;
         } else {
           this.setDetectorState('warn', 'Wrong chord');
+          this.setCoachingState('warn');
           const missing = target.pitchClasses
             .filter(pc => !detChord.pcSet.has(pc))
             .map(pc => formatPc(pc, useFlats));
@@ -287,12 +323,15 @@
 
         if (snap.micPreviewMuted) {
           this.setDetectorState('sticky', 'Reference');
+          this.setCoachingState('sticky');
           this.el.feedbackHint.textContent = 'Mic paused briefly during chord preview.';
         } else if (snap.needReattack) {
           this.setDetectorState('sticky', `Re-strike ${target.displayName}`);
+          this.setCoachingState('sticky');
           this.el.feedbackHint.textContent = `Lift and play ${target.displayName} again for the next step.`;
         } else {
           this.setDetectorState('sticky', 'Last heard');
+          this.setCoachingState('sticky');
           this.el.feedbackHint.textContent = playStyle === 'block'
             ? `Play ${target.displayName} as a block chord.`
             : `Play ${target.displayName} clearly on your piano.`;
@@ -304,6 +343,7 @@
       this.el.detectedChordName.textContent = '—';
       this.el.detectedBassReadout.textContent = '';
       this.el.confidenceReadout.textContent = '0%';
+      this.setCoachingState('idle');
       if (snap && snap.micPreviewMuted) {
         this.setDetectorState('idle', 'Reference');
         this.el.feedbackHint.textContent = 'Mic paused briefly during chord preview.';

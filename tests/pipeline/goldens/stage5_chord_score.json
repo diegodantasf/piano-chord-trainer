@@ -1,0 +1,234 @@
+{
+  "clips": {
+    "yamaha_c5_c_major_noisy": {
+      "default": {
+        "top3": [
+          {
+            "name": "C",
+            "score": 0.7988
+          },
+          {
+            "name": "C7",
+            "score": 0.5939
+          },
+          {
+            "name": "Cmaj7",
+            "score": 0.5939
+          }
+        ],
+        "margin": 0.2048,
+        "confidence": 0.7707,
+        "isSingleNote": false,
+        "isNoise": false,
+        "targetMatch": {
+          "match": true,
+          "reason": "ok"
+        }
+      },
+      "clp845": {
+        "top3": [
+          {
+            "name": "C",
+            "score": 0.874
+          },
+          {
+            "name": "C7",
+            "score": 0.6372
+          },
+          {
+            "name": "Cmaj7",
+            "score": 0.6222
+          }
+        ],
+        "margin": 0.2368,
+        "confidence": 0.8798,
+        "isSingleNote": false,
+        "isNoise": false,
+        "targetMatch": {
+          "match": true,
+          "reason": "ok"
+        }
+      }
+    },
+    "yamaha_c5_g_major_h3": {
+      "default": {
+        "top3": [
+          {
+            "name": "G",
+            "score": 0.7328
+          },
+          {
+            "name": "G7",
+            "score": 0.5718
+          },
+          {
+            "name": "Gmaj7",
+            "score": 0.5718
+          }
+        ],
+        "margin": 0.161,
+        "confidence": 0.6751,
+        "isSingleNote": false,
+        "isNoise": false,
+        "targetMatch": {
+          "match": true,
+          "reason": "ok"
+        }
+      },
+      "clp845": {
+        "top3": [
+          {
+            "name": "G",
+            "score": 0.801
+          },
+          {
+            "name": "G7",
+            "score": 0.6157
+          },
+          {
+            "name": "Gmaj7",
+            "score": 0.6007
+          }
+        ],
+        "margin": 0.1853,
+        "confidence": 0.774,
+        "isSingleNote": false,
+        "isNoise": false,
+        "targetMatch": {
+          "match": true,
+          "reason": "ok"
+        }
+      }
+    },
+    "steinway_slash_g_over_b": {
+      "default": {
+        "top3": [
+          {
+            "name": "G",
+            "score": 0.8065
+          },
+          {
+            "name": "Gadd9",
+            "score": 0.6235
+          },
+          {
+            "name": "G7",
+            "score": 0.5362
+          }
+        ],
+        "margin": 0.183,
+        "confidence": 0.782,
+        "isSingleNote": false,
+        "isNoise": false,
+        "targetMatch": {
+          "match": true,
+          "reason": "ok"
+        }
+      },
+      "clp845": {
+        "top3": [
+          {
+            "name": "G",
+            "score": 0.8009
+          },
+          {
+            "name": "Gadd9",
+            "score": 0.6506
+          },
+          {
+            "name": "G7",
+            "score": 0.5461
+          }
+        ],
+        "margin": 0.1503,
+        "confidence": 0.7738,
+        "isSingleNote": false,
+        "isNoise": false,
+        "targetMatch": {
+          "match": true,
+          "reason": "ok"
+        }
+      }
+    },
+    "steinway_passband_c2_e6": {
+      "default": {
+        "top3": [
+          {
+            "name": "C",
+            "score": 0.6996
+          },
+          {
+            "name": "C7",
+            "score": 0.6409
+          },
+          {
+            "name": "Cmaj7",
+            "score": 0.5349
+          }
+        ],
+        "margin": 0.0587,
+        "confidence": 0.5949,
+        "isSingleNote": false,
+        "isNoise": false,
+        "targetMatch": null
+      },
+      "clp845": {
+        "top3": [
+          {
+            "name": "C",
+            "score": 0.729
+          },
+          {
+            "name": "C7",
+            "score": 0.6805
+          },
+          {
+            "name": "Cmaj7",
+            "score": 0.5383
+          }
+        ],
+        "margin": 0.0485,
+        "confidence": 0.6223,
+        "isSingleNote": false,
+        "isNoise": false,
+        "targetMatch": null
+      }
+    },
+    "room_noise_moderate": {
+      "default": {
+        "top3": [],
+        "margin": 0,
+        "confidence": 0,
+        "isSingleNote": false,
+        "isNoise": true,
+        "targetMatch": null
+      },
+      "clp845": {
+        "top3": [],
+        "margin": 0,
+        "confidence": 0,
+        "isSingleNote": false,
+        "isNoise": true,
+        "targetMatch": null
+      }
+    },
+    "room_noise_quiet_loophole": {
+      "default": {
+        "top3": [],
+        "margin": 0,
+        "confidence": 0,
+        "isSingleNote": false,
+        "isNoise": true,
+        "targetMatch": null
+      },
+      "clp845": {
+        "top3": [],
+        "margin": 0,
+        "confidence": 0,
+        "isSingleNote": false,
+        "isNoise": true,
+        "targetMatch": null
+      }
+    }
+  }
+}

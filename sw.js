@@ -1,21 +1,21 @@
 'use strict';
 
-const CACHE_NAME = 'piano-chord-trainer-v4';
+const CACHE_NAME = 'piano-chord-trainer-v5';
 const CORE_ASSETS = [
   './',
   './index.html',
-  './tokens.css',
-  './primitives.css',
-  './app.css',
-  './theory.js',
-  './dsp.js',
-  './audio-engine.js',
-  './session.js',
-  './views.js',
-  './stage-view.js',
-  './app.js',
   './manifest.webmanifest',
-  './icon.svg',
+  './assets/icon.svg',
+  './styles/tokens.css',
+  './styles/primitives.css',
+  './styles/app.css',
+  './src/theory.js',
+  './src/dsp.js',
+  './src/audio-engine.js',
+  './src/session.js',
+  './src/views.js',
+  './src/stage-view.js',
+  './src/app.js',
 ];
 
 self.addEventListener('install', (event) => {

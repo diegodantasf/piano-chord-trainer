@@ -17,8 +17,8 @@
   }
 
   // ===========================================================================
-  // 1. INTERACTIVE MULTI-TOUCH SVG PIANO KEYBOARD VIEW
-  //    Highlights ONLY confirmed chords (zero flicker on transients/noise).
+  // INTERACTIVE MULTI-TOUCH SVG PIANO KEYBOARD VIEW
+  // Highlights ONLY confirmed chords (zero flicker on transients/noise).
   // ===========================================================================
   class PianoKeyboardView {
     constructor({ frameEl, svgEl, onKeyDown, onKeyRelease }) {
@@ -331,145 +331,7 @@
     }
   }
 
-  // ===========================================================================
-  // 2. COLLAPSIBLE LIVE CHROMAGRAM SPECTRUM VIEW
-  // ===========================================================================
-  class ChromagramView {
-    constructor({ bodyEl, canvasEl }) {
-      this.bodyEl = bodyEl;
-      this.canvasEl = canvasEl;
-      this.colors = {
-        border: '#3b3b36',
-        muted: '#b2b1a8',
-        fg: '#eeeeea',
-        primary: '#3b72ad',
-        success: '#228364',
-        warning: '#d48a29',
-        secondary: '#2a2a27',
-      };
-    }
-
-    refreshThemeColors() {
-      const style = getComputedStyle(document.documentElement);
-      const read = (name, fallback) => style.getPropertyValue(name).trim() || fallback;
-      this.colors.border = read('--border-subtle', '#3b3b36');
-      this.colors.muted = read('--text-secondary', '#b2b1a8');
-      this.colors.fg = read('--text-primary', '#eeeeea');
-      this.colors.primary = read('--accent-9', '#3b72ad');
-      this.colors.success = read('--success-9', '#228364');
-      this.colors.warning = read('--warning-9', '#d48a29');
-      this.colors.secondary = read('--neutral-4', '#2a2a27');
-    }
-
-    observeResize(callback) {
-      if (typeof ResizeObserver === 'function') {
-        const obs = new ResizeObserver(callback);
-        obs.observe(this.canvasEl);
-      }
-    }
-
-    static roundRect(ctx, x, y, w, h, r) {
-      const rr = Math.min(r, w / 2, h / 2);
-      ctx.beginPath();
-      ctx.moveTo(x + rr, y);
-      ctx.arcTo(x + w, y, x + w, y + h, rr);
-      ctx.arcTo(x + w, y + h, x, y + h, rr);
-      ctx.arcTo(x, y + h, x, y, rr);
-      ctx.arcTo(x, y, x + w, y, rr);
-      ctx.closePath();
-    }
-
-    draw(smoothChroma, target, preferFlats) {
-      if (this.bodyEl.classList.contains('hidden')) return;
-      const canvas = this.canvasEl;
-      const rect = canvas.getBoundingClientRect();
-      if (rect.width < 10 || rect.height < 10) return;
-
-      const dpr = Math.min(window.devicePixelRatio || 1, 2);
-      const w = Math.round(rect.width * dpr);
-      const h = Math.round(rect.height * dpr);
-      if (canvas.width !== w || canvas.height !== h) {
-        canvas.width = w;
-        canvas.height = h;
-      }
-
-      const ctx = canvas.getContext('2d');
-      ctx.save();
-      ctx.scale(dpr, dpr);
-
-      const cw = rect.width;
-      const ch = rect.height;
-      ctx.clearRect(0, 0, cw, ch);
-
-      const padTop = 8;
-      const padBottom = 24;
-      const padX = 6;
-      const plotH = Math.max(20, ch - padTop - padBottom);
-      const plotW = cw - padX * 2;
-      const slotW = plotW / 12;
-      const barW = Math.max(12, Math.min(38, slotW * 0.62));
-
-      const threshY = padTop + plotH * (1 - 0.30);
-      ctx.strokeStyle = this.colors.border;
-      ctx.lineWidth = 1;
-      ctx.setLineDash([4, 4]);
-      ctx.beginPath();
-      ctx.moveTo(padX, threshY);
-      ctx.lineTo(cw - padX, threshY);
-      ctx.stroke();
-      ctx.setLineDash([]);
-
-      ctx.beginPath();
-      ctx.moveTo(padX, padTop + plotH);
-      ctx.lineTo(cw - padX, padTop + plotH);
-      ctx.stroke();
-
-      const targetPcSet = target ? target.pcSet : new Set();
-      const useFlats = (target && target.preferFlats) || preferFlats;
-
-      ctx.textAlign = 'center';
-      ctx.textBaseline = 'middle';
-
-      for (let pc = 0; pc < 12; pc++) {
-        const cx = padX + slotW * (pc + 0.5);
-        const bx = cx - barW / 2;
-        const val = Math.max(0, Math.min(1, smoothChroma[pc]));
-        const isTarget = targetPcSet.has(pc);
-
-        ctx.fillStyle = this.colors.secondary;
-        ctx.globalAlpha = isTarget ? 0.55 : 0.25;
-        ChromagramView.roundRect(ctx, bx, padTop, barW, plotH, 5);
-        ctx.fill();
-        ctx.globalAlpha = 1;
-
-        if (val > 0.01) {
-          const bh = Math.max(3, val * plotH);
-          const by = padTop + plotH - bh;
-          ctx.fillStyle = isTarget
-            ? (val >= 0.30 ? this.colors.success : this.colors.primary)
-            : (val >= 0.32 ? this.colors.warning : this.colors.muted);
-          ChromagramView.roundRect(ctx, bx, by, barW, bh, 5);
-          ctx.fill();
-        }
-
-        if (isTarget) {
-          ctx.fillStyle = val >= 0.30 ? this.colors.success : this.colors.primary;
-          ctx.beginPath();
-          ctx.arc(cx, padTop + plotH + 6, 2.8, 0, Math.PI * 2);
-          ctx.fill();
-        }
-
-        ctx.font = isTarget ? '600 12px system-ui, sans-serif' : '500 12px system-ui, sans-serif';
-        ctx.fillStyle = isTarget ? this.colors.fg : this.colors.muted;
-        ctx.fillText(formatPc(pc, useFlats), cx, padTop + plotH + 17);
-      }
-
-      ctx.restore();
-    }
-  }
-
   if (rootScope) {
     rootScope.PianoKeyboardView = PianoKeyboardView;
-    rootScope.ChromagramView = ChromagramView;
   }
 })(typeof globalThis !== 'undefined' ? globalThis : (typeof window !== 'undefined' ? window : this));

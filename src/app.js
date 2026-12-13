@@ -6,10 +6,9 @@
   const AudioEngine = window.AudioEngine;
   const PracticeSession = window.PracticeSession;
   const PianoKeyboardView = window.PianoKeyboardView;
-  const ChromagramView = window.ChromagramView;
   const StageView = window.StageView;
 
-  if (!Theory || !DSP || !AudioEngine || !PracticeSession || !PianoKeyboardView || !ChromagramView || !StageView) {
+  if (!Theory || !DSP || !AudioEngine || !PracticeSession || !PianoKeyboardView || !StageView) {
     throw new Error('Required Piano Chord Trainer modules failed to load.');
   }
 
@@ -41,8 +40,9 @@
 
   function queryElements() {
     const ids = [
-      'statusDot', 'statusBadgeText', 'presetSelect', 'quickSetupBtn', 'quickSetupText',
+      'appShell', 'statusDot', 'statusBadgeText', 'presetSelect', 'quickSetupBtn', 'quickSetupText',
       'toggleAudioBtn', 'toggleAudioText', 'settingsToggleBtn', 'settingsPanel',
+      'closeSettingsBtn', 'prefsBody',
       'micAlertBanner', 'micAlertTitle', 'micAlertBody', 'dismissMicAlert', 'switchSynthFromAlert',
       'modeMicBtn', 'modeSynthBtn', 'pianoProfileSelect', 'playStyleSelect',
       'customSeqForm', 'customSeqInput', 'parseErrorMsg', 'loopToggle',
@@ -54,12 +54,11 @@
       'progressSummary', 'lapBadge', 'timerReadout', 'resetSeqBtn', 'skipChordBtn',
       'sequenceRail', 'completionBanner', 'completionStats', 'playAgainBtn', 'nextPresetBtn',
       'targetChordName', 'targetChordDesc', 'targetNotesRow', 'hearTargetBtn',
-      'cycleInversionBtn', 'inversionLabel',
+      'voicingSegmented', 'voicingNotesHint',
       'detectorPanel', 'detectedChordName', 'detectedBassReadout', 'matchStatusPill',
-      'feedbackHint', 'confidenceReadout', 'holdProgressBar',
+      'coachingBanner', 'feedbackHint', 'confidenceReadout', 'holdProgressBar',
       'pianoRangeSelect', 'pianoFrame', 'pianoSvg', 'synthControlsBar', 'synthChordPads',
-      'chromaToggleBtn', 'chromaBody', 'levelMeterFill', 'levelGateMarker',
-      'rmsReadout', 'chromaCanvas',
+      'levelMeterFill', 'levelGateMarker', 'rmsReadout',
     ];
     const map = {};
     for (const id of ids) map[id] = document.getElementById(id);
@@ -77,6 +76,8 @@
       this.mode = 'mic'; // 'mic' | 'synth'
       this.running = false;
       this.inversion = 0;
+      this.settingsOpen = false;
+      this.lastSettingsTrigger = null;
       this.selectedDeviceId = '';
       this.micMuteUntilMs = 0;
       this.lastFrameMs = 0;
@@ -138,11 +139,6 @@
         }),
         onKeyRelease: (voice, fadeSec) => this.audio.releaseVoiceSmoothly(voice, fadeSec),
       });
-
-      this.chromaView = new ChromagramView({
-        bodyEl: this.el.chromaBody,
-        canvasEl: this.el.chromaCanvas,
-      });
     }
 
     init() {
@@ -200,8 +196,6 @@
       this.prefs.theme = theme === 'dark' || theme === 'light' ? theme : 'auto';
       document.documentElement.setAttribute('data-theme', this.resolveTheme(this.prefs.theme));
       this.el.themeSelect.value = this.prefs.theme;
-      this.chromaView.refreshThemeColors();
-      this.drawChromagram();
     }
 
     getActiveGate() {
@@ -245,13 +239,37 @@
       this.updateQuickSetupSummary();
     }
 
-    setSettingsOpen(open) {
-      this.el.settingsPanel.classList.toggle('hidden', !open);
-      this.el.settingsToggleBtn.setAttribute('aria-expanded', String(open));
-      this.el.quickSetupBtn.setAttribute('aria-expanded', String(open));
-      this.el.settingsToggleBtn.classList.toggle('is-active', open);
-      this.el.quickSetupBtn.classList.toggle('is-active', open);
-      if (open) this.refreshAudioDevices();
+    setSettingsOpen(open, triggerEl = null) {
+      const isOpen = Boolean(open);
+      if (this.settingsOpen === isOpen) return;
+      this.settingsOpen = isOpen;
+
+      this.el.settingsPanel.classList.toggle('hidden', !isOpen);
+      document.body.classList.toggle('modal-open', isOpen);
+      if (isOpen) this.el.appShell.setAttribute('aria-hidden', 'true');
+      else this.el.appShell.removeAttribute('aria-hidden');
+      if ('inert' in this.el.appShell) this.el.appShell.inert = isOpen;
+
+      this.el.settingsToggleBtn.setAttribute('aria-expanded', String(isOpen));
+      this.el.quickSetupBtn.setAttribute('aria-expanded', String(isOpen));
+      this.el.settingsToggleBtn.classList.toggle('is-active', isOpen);
+      this.el.quickSetupBtn.classList.toggle('is-active', isOpen);
+
+      if (isOpen) {
+        this.lastSettingsTrigger = triggerEl || document.activeElement;
+        if (this.el.prefsBody) this.el.prefsBody.scrollTop = 0;
+        this.refreshAudioDevices();
+        if (this.el.closeSettingsBtn) {
+          try { this.el.closeSettingsBtn.focus({ preventScroll: true }); } catch {}
+        }
+      } else if (
+        this.lastSettingsTrigger &&
+        this.lastSettingsTrigger.isConnected &&
+        typeof this.lastSettingsTrigger.focus === 'function'
+      ) {
+        try { this.lastSettingsTrigger.focus({ preventScroll: true }); } catch {}
+        this.lastSettingsTrigger = null;
+      }
     }
 
     // -------------------------------------------------------------------------
@@ -558,9 +576,13 @@
     }
 
     renderStage(animatePop = false) {
+      const target = this.session.currentTarget;
+      if (target) {
+        this.inversion = this.inversion % target.intervals.length;
+      }
       this.stageView.renderSequenceRail(this.session);
       this.stageView.renderTargetChord(this.session, this.inversion, animatePop);
-      this.pianoView.ensureRange(this.prefs.pianoRange, this.session.currentTarget, this.inversion);
+      this.pianoView.ensureRange(this.prefs.pianoRange, target, this.inversion);
       this.renderLiveViews();
     }
 
@@ -572,7 +594,6 @@
         session: this.session,
         snap,
       });
-      this.drawChromagram();
       this.pianoView.updateHighlights({
         target: this.session.currentTarget,
         inversion: this.inversion,
@@ -580,10 +601,6 @@
         isConfirmedLive: Boolean(this.running && snap && snap.isConfirmedLive),
         confirmed: snap ? snap.confirmed : null,
       });
-    }
-
-    drawChromagram() {
-      this.chromaView.draw(this.session.smoothChroma, this.session.currentTarget, this.session.preferFlats);
     }
 
     // -------------------------------------------------------------------------
@@ -639,6 +656,12 @@
       }
 
       window.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape' && this.settingsOpen) {
+          e.preventDefault();
+          this.setSettingsOpen(false);
+          return;
+        }
+        if (this.settingsOpen) return;
         if (e.target && ['INPUT', 'SELECT', 'TEXTAREA'].includes(e.target.tagName)) return;
         const k = e.key.toLowerCase();
         if (KEY_TO_MIDI[k] !== undefined && !this.pressedKeys.has(k)) {
@@ -654,9 +677,9 @@
       el.dismissMicAlert.addEventListener('click', () => this.hideMicError());
       el.toggleAudioBtn.addEventListener('click', () => (this.running ? this.stopListening() : this.startListening()));
 
-      const toggleSettings = () => this.setSettingsOpen(el.settingsPanel.classList.contains('hidden'));
-      el.settingsToggleBtn.addEventListener('click', toggleSettings);
-      el.quickSetupBtn.addEventListener('click', toggleSettings);
+      el.settingsToggleBtn.addEventListener('click', () => this.setSettingsOpen(!this.settingsOpen, el.settingsToggleBtn));
+      el.quickSetupBtn.addEventListener('click', () => this.setSettingsOpen(!this.settingsOpen, el.quickSetupBtn));
+      el.closeSettingsBtn.addEventListener('click', () => this.setSettingsOpen(false));
 
       el.pianoProfileSelect.addEventListener('change', () => {
         const val = el.pianoProfileSelect.value;
@@ -740,12 +763,6 @@
         this.renderLiveViews();
       });
 
-      el.chromaToggleBtn.addEventListener('click', () => {
-        const hidden = el.chromaBody.classList.toggle('hidden');
-        el.chromaToggleBtn.setAttribute('aria-expanded', String(!hidden));
-        if (!hidden) this.drawChromagram();
-      });
-
       el.presetSelect.addEventListener('change', () => {
         const p = PRESETS.find(x => x.id === el.presetSelect.value);
         if (p) this.loadSequence(p.seq, p.id);
@@ -788,11 +805,15 @@
         if (target) this.playChordPreview(target, false, 1.3);
       });
 
-      el.cycleInversionBtn.addEventListener('click', () => {
+      el.voicingSegmented.addEventListener('click', (e) => {
+        const btn = e.target.closest('.voicing-btn');
+        if (!btn || btn.classList.contains('hidden')) return;
         const target = this.session.currentTarget;
         if (!target) return;
-        this.inversion = (this.inversion + 1) % target.intervals.length;
-        this.stageView.renderTargetChord(this.session, this.inversion, false);
+        const inv = Number(btn.dataset.inversion);
+        if (!Number.isInteger(inv) || inv < 0 || inv >= target.intervals.length) return;
+        this.inversion = inv;
+        this.stageView.updateVoicingUI(this.session, this.inversion);
         this.pianoView.ensureRange(this.prefs.pianoRange, target, this.inversion);
         this.renderLiveViews();
       });
@@ -812,8 +833,6 @@
           this.renderLiveViews();
         }, 80);
       });
-
-      this.chromaView.observeResize(() => this.drawChromagram());
     }
 
     registerServiceWorker() {

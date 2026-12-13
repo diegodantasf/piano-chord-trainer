@@ -11,21 +11,21 @@
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <title>Piano Chords — Sequence Trainer</title>
   <link rel="manifest" href="./manifest.webmanifest" />
-  <link rel="icon" type="image/svg+xml" href="./icon.svg" />
-  <link rel="apple-touch-icon" href="./icon.svg" />
-  <link rel="stylesheet" href="./tokens.css" />
-  <link rel="stylesheet" href="./primitives.css" />
-  <link rel="stylesheet" href="./app.css" />
-  <script defer src="./theory.js"></script>
-  <script defer src="./dsp.js"></script>
-  <script defer src="./audio-engine.js"></script>
-  <script defer src="./session.js"></script>
-  <script defer src="./views.js"></script>
-  <script defer src="./stage-view.js"></script>
-  <script defer src="./app.js"></script>
+  <link rel="icon" type="image/svg+xml" href="./assets/icon.svg" />
+  <link rel="apple-touch-icon" href="./assets/icon.svg" />
+  <link rel="stylesheet" href="./styles/tokens.css" />
+  <link rel="stylesheet" href="./styles/primitives.css" />
+  <link rel="stylesheet" href="./styles/app.css" />
+  <script defer src="./src/theory.js"></script>
+  <script defer src="./src/dsp.js"></script>
+  <script defer src="./src/audio-engine.js"></script>
+  <script defer src="./src/session.js"></script>
+  <script defer src="./src/views.js"></script>
+  <script defer src="./src/stage-view.js"></script>
+  <script defer src="./src/app.js"></script>
 </head>
 <body>
-  <main class="app-shell">
+  <main id="appShell" class="app-shell">
 
     <!-- Compact Header & Context Strip -->
     <header class="app-header">
@@ -52,7 +52,7 @@
 
       <div class="header-context">
         <select id="presetSelect" class="ds-select preset-select" aria-label="Chord progression"></select>
-        <button id="quickSetupBtn" type="button" class="ds-btn ds-btn--secondary quick-setup-btn" aria-expanded="false" aria-controls="settingsPanel" title="Open piano, play style, and practice options">
+        <button id="quickSetupBtn" type="button" class="ds-btn ds-btn--secondary quick-setup-btn" aria-haspopup="dialog" aria-expanded="false" aria-controls="settingsPanel" title="Open piano, play style, and preferences">
           <span id="quickSetupText">Default · Block</span>
         </button>
       </div>
@@ -66,7 +66,7 @@
           </svg>
           <span id="toggleAudioText">Listen</span>
         </button>
-        <button id="settingsToggleBtn" type="button" class="ds-btn ds-btn--ghost ds-btn--icon" aria-label="Options" aria-expanded="false" aria-controls="settingsPanel">
+        <button id="settingsToggleBtn" type="button" class="ds-btn ds-btn--ghost ds-btn--icon" aria-label="Preferences" aria-haspopup="dialog" aria-expanded="false" aria-controls="settingsPanel">
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
             <line x1="4" y1="6" x2="20" y2="6"/>
             <circle cx="9" cy="6" r="2" fill="currentColor"/>
@@ -94,152 +94,6 @@
         </button>
       </div>
     </div>
-
-    <!-- Collapsible Setup & Options Sheet -->
-    <section id="settingsPanel" class="ds-sheet settings-panel hidden" aria-label="Setup and trainer options">
-
-      <!-- 1. Instrument & Style -->
-      <div class="ds-section">
-        <div class="ds-section__title">Instrument &amp; Style</div>
-        <div class="drawer-row-3">
-          <div class="ds-field">
-            <span class="ds-field__label">Input</span>
-            <div class="ds-segmented" role="group" aria-label="Audio input mode">
-              <button id="modeMicBtn" type="button" class="ds-segmented__item is-active" aria-pressed="true">Microphone</button>
-              <button id="modeSynthBtn" type="button" class="ds-segmented__item" aria-pressed="false">Test Piano</button>
-            </div>
-          </div>
-
-          <div class="ds-field">
-            <label for="pianoProfileSelect" class="ds-field__label">Piano Model</label>
-            <select id="pianoProfileSelect" class="ds-select">
-              <option value="default" selected>Default Piano</option>
-              <option value="clp845">Yamaha CLP-845</option>
-            </select>
-          </div>
-
-          <div class="ds-field">
-            <label for="playStyleSelect" class="ds-field__label">Play Style</label>
-            <select id="playStyleSelect" class="ds-select">
-              <option value="block" selected>Block Chords</option>
-              <option value="free">Broken / Any Timing</option>
-            </select>
-          </div>
-        </div>
-      </div>
-
-      <hr class="ds-divider" />
-
-      <!-- 2. Sequence & Rhythm -->
-      <div class="ds-section">
-        <div class="ds-section__title">Sequence &amp; Rhythm</div>
-        <div class="rhythm-grid">
-          <form id="customSeqForm" class="custom-seq-form">
-            <input id="customSeqInput" type="text" class="ds-input mono" placeholder="Custom: Cmaj7 Am7 Dm7 G7" autocomplete="off" autocapitalize="characters" spellcheck="false" aria-label="Custom chord sequence" />
-            <button id="loadCustomSeqBtn" type="submit" class="ds-btn ds-btn--secondary">Load</button>
-          </form>
-
-          <div class="rhythm-tools">
-            <label class="ds-switch ds-switch--compact">
-              <input id="loopToggle" type="checkbox" role="switch" class="ds-switch__input" />
-              <span>Loop</span>
-            </label>
-            <button id="metroToggleBtn" type="button" class="ds-btn ds-btn--secondary" aria-pressed="false">
-              <span id="metroBeatDot" class="metro-dot"></span>
-              <span>Metronome</span>
-            </button>
-            <select id="bpmSelect" aria-label="Metronome BPM" class="ds-select tabular">
-              <option value="60">60 BPM</option>
-              <option value="75">75 BPM</option>
-              <option value="90" selected>90 BPM</option>
-              <option value="105">105 BPM</option>
-              <option value="120">120 BPM</option>
-              <option value="140">140 BPM</option>
-            </select>
-          </div>
-        </div>
-        <div id="parseErrorMsg" class="parse-error hidden" role="alert"></div>
-      </div>
-
-      <hr class="ds-divider" />
-
-      <!-- 3. Audio & Appearance -->
-      <div class="ds-section">
-        <div class="ds-section__title">Audio &amp; Appearance</div>
-        <div class="settings-grid">
-          <div class="ds-field">
-            <div class="ds-field__head">
-              <label for="holdTimeRange" class="ds-field__label">Hold Time</label>
-              <span id="holdTimeReadout" class="ds-field__value mono tabular">300 ms</span>
-            </div>
-            <input id="holdTimeRange" type="range" min="150" max="750" step="50" value="300" class="ds-slider" />
-          </div>
-
-          <div class="ds-field">
-            <div class="ds-field__head">
-              <label for="micGainRange" class="ds-field__label">Mic Gain Boost</label>
-              <span id="micGainReadout" class="ds-field__value mono tabular">1.0×</span>
-            </div>
-            <input id="micGainRange" type="range" min="0.5" max="6.0" step="0.25" value="1.0" class="ds-slider" />
-          </div>
-
-          <div class="ds-field">
-            <div class="ds-field__head">
-              <label for="gateRange" class="ds-field__label">Mic Noise Gate</label>
-              <span id="gateReadout" class="ds-field__value mono tabular">1.4%</span>
-            </div>
-            <input id="gateRange" type="range" min="0.4" max="6.0" step="0.2" value="1.4" class="ds-slider" />
-          </div>
-
-          <div class="ds-field">
-            <div class="ds-field__head">
-              <label for="a4Range" class="ds-field__label">Tuning (A4)</label>
-              <span id="a4Readout" class="ds-field__value mono tabular">440 Hz</span>
-            </div>
-            <input id="a4Range" type="range" min="432" max="446" step="1" value="440" class="ds-slider" />
-          </div>
-
-          <div class="ds-field">
-            <label for="micDeviceSelect" class="ds-field__label">Microphone</label>
-            <select id="micDeviceSelect" class="ds-select">
-              <option value="">Default Microphone</option>
-            </select>
-            <label class="ds-switch">
-              <input id="rawAudioChk" type="checkbox" role="switch" class="ds-switch__input" checked />
-              <span>Raw musical audio (disable echo and noise filters)</span>
-            </label>
-          </div>
-
-          <div class="ds-field">
-            <label for="strictnessSelect" class="ds-field__label">Matching &amp; Theme</label>
-            <select id="strictnessSelect" class="ds-select">
-              <option value="exact" selected>Exact quality (C ≠ Cmaj7)</option>
-              <option value="relaxed">Relaxed extensions (G7 matches G)</option>
-            </select>
-            <label class="ds-switch">
-              <input id="enforceSlashChk" type="checkbox" role="switch" class="ds-switch__input" checked />
-              <span>Check bass note on slash chords (e.g. G/B)</span>
-            </label>
-            <select id="themeSelect" class="ds-select" aria-label="Color theme">
-              <option value="auto" selected>Theme: Auto (System)</option>
-              <option value="dark">Theme: Dark</option>
-              <option value="light">Theme: Light</option>
-            </select>
-          </div>
-        </div>
-      </div>
-
-      <div id="lowSampleRateWarn" class="low-sr-warn hidden" role="status">
-        Low sample-rate mic detected (&le; 16 kHz, often Bluetooth). Use your phone&rsquo;s built-in microphone for sharper chord detection.
-      </div>
-
-      <hr class="ds-divider" />
-
-      <div class="settings-footer">
-        <span>Lift the sustain pedal cleanly between chords for best accuracy.</span>
-        <span id="audioTelemetryReadout" class="ds-badge ds-badge--neutral mono tabular">Audio idle</span>
-      </div>
-    </section>
 
     <!-- Flat Architectural Practice Stage -->
     <section class="practice-stage" aria-label="Practice stage">
@@ -303,54 +157,53 @@
           </div>
         </div>
 
-        <!-- Live Hold Progress & Secondary Stage Actions -->
-        <div class="stage-controls">
-          <div class="hold-section">
-            <div class="feedback-row">
-              <span id="feedbackHint" class="feedback-hint" aria-live="polite" aria-atomic="true">Tap Listen to start</span>
-              <span id="confidenceReadout" class="mono tabular">0%</span>
-            </div>
-            <div class="ds-meter">
-              <div id="holdProgressBar" class="ds-meter__fill ds-meter__fill--success" style="width: 0%"></div>
-            </div>
+        <!-- Prominent Coaching Hint Banner & Live Hold Progress -->
+        <div id="coachingBanner" class="coaching-banner" data-coach-state="ready">
+          <div class="coaching-row">
+            <span class="coaching-icon" aria-hidden="true"></span>
+            <span id="feedbackHint" class="feedback-hint" aria-live="polite" aria-atomic="true">Tap Listen to start</span>
+            <span id="confidenceReadout" class="coaching-conf mono tabular">0%</span>
           </div>
-
-          <div class="stage-action-row">
-            <button id="hearTargetBtn" type="button" class="ds-btn ds-btn--secondary" title="Hear how the target chord sounds">
-              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/>
-                <path d="M15.54 8.46a5 5 0 0 1 0 7.07"/>
-              </svg>
-              <span>Hear</span>
-            </button>
-            <button id="cycleInversionBtn" type="button" class="ds-btn ds-btn--secondary" title="Switch displayed piano voicing inversion (any inversion works)">
-              <span id="inversionLabel">Root pos</span>
-            </button>
+          <div class="ds-meter coaching-meter">
+            <div id="holdProgressBar" class="ds-meter__fill ds-meter__fill--success" style="width: 0%"></div>
           </div>
         </div>
       </div>
 
-      <!-- Tactile Clavinova Piano Keyboard Section -->
+      <!-- Unified Virtual Piano & Chord Voicing Guide -->
       <div class="stage-keyboard">
+        <div class="piano-guide-head">
+          <span class="hero-eyebrow">Chord Voicing</span>
+          <span id="voicingNotesHint" class="voicing-hint mono tabular">C4 – E4 – G4</span>
+        </div>
+
         <div class="piano-toolbar">
-          <div class="piano-legend">
-            <span class="legend-item"><span class="swatch swatch-target"></span>Target</span>
-            <span class="legend-item"><span class="swatch swatch-matched"></span>Matched</span>
-            <span class="legend-item"><span class="swatch swatch-extra"></span>Extra</span>
+          <div id="voicingSegmented" class="ds-segmented voicing-segmented" role="group" aria-label="Piano chord voicing">
+            <button type="button" class="ds-segmented__item voicing-btn is-active" data-inversion="0" aria-pressed="true" aria-label="Root position">Root</button>
+            <button type="button" class="ds-segmented__item voicing-btn" data-inversion="1" aria-pressed="false" aria-label="1st inversion">1st Inv</button>
+            <button type="button" class="ds-segmented__item voicing-btn" data-inversion="2" aria-pressed="false" aria-label="2nd inversion">2nd Inv</button>
+            <button type="button" class="ds-segmented__item voicing-btn hidden" data-inversion="3" aria-pressed="false" aria-label="3rd inversion">3rd Inv</button>
           </div>
-          <select id="pianoRangeSelect" class="ds-select ds-select--ghost piano-range-select" aria-label="Piano keyboard range">
-            <option value="auto" selected>Range: Auto</option>
-            <option value="low">C3 – F4</option>
-            <option value="mid">F3 – B4</option>
-            <option value="high">B3 – E5</option>
-            <option value="full">Full (C3 – E5)</option>
-          </select>
+
+          <button id="hearTargetBtn" type="button" class="ds-btn ds-btn--secondary hear-btn" title="Hear how this chord voicing sounds">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/>
+              <path d="M15.54 8.46a5 5 0 0 1 0 7.07"/>
+            </svg>
+            <span>Hear</span>
+          </button>
         </div>
 
         <div class="piano-scroll no-scrollbar">
           <div id="pianoFrame" class="piano-frame">
             <svg id="pianoSvg" viewBox="0 0 782 195" role="img" aria-label="Interactive piano keyboard showing target and detected chord notes"></svg>
           </div>
+        </div>
+
+        <div class="piano-legend">
+          <span class="legend-item"><span class="swatch swatch-target"></span>Target</span>
+          <span class="legend-item"><span class="swatch swatch-matched"></span>Matched</span>
+          <span class="legend-item"><span class="swatch swatch-extra"></span>Extra</span>
         </div>
       </div>
 
@@ -364,27 +217,204 @@
       </div>
     </section>
 
-    <!-- Slim Hairline Spectrum Footer (Collapsed by Default) -->
-    <section class="chroma-card" aria-label="Live pitch spectrum">
-      <div class="chroma-bar">
-        <button id="chromaToggleBtn" type="button" class="ds-btn ds-btn--ghost chroma-toggle-btn" aria-expanded="false" aria-controls="chromaBody">
-          <span>Spectrum</span>
-          <span class="chroma-chevron" aria-hidden="true">▾</span>
-        </button>
-        <div class="level-meter-group">
-          <span>Level</span>
-          <div class="ds-meter level-track">
-            <div id="levelMeterFill" class="ds-meter__fill ds-meter__fill--accent" style="width: 0%"></div>
-            <div id="levelGateMarker" class="ds-meter__marker" style="left: 11.7%"></div>
-          </div>
-          <span id="rmsReadout" class="rms-readout mono tabular">0.0%</span>
-        </div>
-      </div>
-      <div id="chromaBody" class="chroma-canvas-wrap hidden">
-        <canvas id="chromaCanvas"></canvas>
-      </div>
-    </section>
-
   </main>
+
+  <!-- Fullscreen Preferences Modal Window -->
+  <section id="settingsPanel" class="prefs-modal hidden" role="dialog" aria-modal="true" aria-labelledby="preferencesTitle">
+    <header class="prefs-header">
+      <div class="prefs-header-inner">
+        <h2 id="preferencesTitle" class="prefs-title">Preferences</h2>
+        <button id="closeSettingsBtn" type="button" class="ds-btn ds-btn--primary">Done</button>
+      </div>
+    </header>
+
+    <div id="prefsBody" class="prefs-body">
+      <div class="prefs-body-inner">
+
+        <!-- 1. Instrument & Style -->
+        <div class="ds-section">
+          <div class="ds-section__title">Instrument &amp; Style</div>
+          <div class="ds-sheet prefs-group">
+            <div class="settings-grid">
+              <div class="ds-field prefs-span-full">
+                <span class="ds-field__label">Input</span>
+                <div class="ds-segmented" role="group" aria-label="Audio input mode">
+                  <button id="modeMicBtn" type="button" class="ds-segmented__item is-active" aria-pressed="true">Microphone</button>
+                  <button id="modeSynthBtn" type="button" class="ds-segmented__item" aria-pressed="false">Test Piano</button>
+                </div>
+              </div>
+
+              <div class="ds-field">
+                <label for="pianoProfileSelect" class="ds-field__label">Piano Model</label>
+                <select id="pianoProfileSelect" class="ds-select">
+                  <option value="default" selected>Default Piano</option>
+                  <option value="clp845">Yamaha CLP-845</option>
+                </select>
+              </div>
+
+              <div class="ds-field">
+                <label for="playStyleSelect" class="ds-field__label">Play Style</label>
+                <select id="playStyleSelect" class="ds-select">
+                  <option value="block" selected>Block Chords</option>
+                  <option value="free">Broken / Any Timing</option>
+                </select>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- 2. Progression & Rhythm -->
+        <div class="ds-section">
+          <div class="ds-section__title">Progression &amp; Rhythm</div>
+          <div class="ds-sheet prefs-group">
+            <div class="rhythm-grid">
+              <div class="ds-field custom-seq-field">
+                <label for="customSeqInput" class="ds-field__label">Custom Sequence</label>
+                <form id="customSeqForm" class="custom-seq-form">
+                  <input id="customSeqInput" type="text" class="ds-input mono" placeholder="e.g. Cmaj7 Am7 Dm7 G7" autocomplete="off" autocapitalize="characters" spellcheck="false" />
+                  <button id="loadCustomSeqBtn" type="submit" class="ds-btn ds-btn--secondary">Load</button>
+                </form>
+              </div>
+
+              <div class="rhythm-tools">
+                <label class="ds-switch ds-switch--compact">
+                  <input id="loopToggle" type="checkbox" role="switch" class="ds-switch__input" />
+                  <span>Loop</span>
+                </label>
+                <button id="metroToggleBtn" type="button" class="ds-btn ds-btn--secondary" aria-pressed="false">
+                  <span id="metroBeatDot" class="metro-dot"></span>
+                  <span>Metronome</span>
+                </button>
+                <select id="bpmSelect" aria-label="Metronome BPM" class="ds-select tabular">
+                  <option value="60">60 BPM</option>
+                  <option value="75">75 BPM</option>
+                  <option value="90" selected>90 BPM</option>
+                  <option value="105">105 BPM</option>
+                  <option value="120">120 BPM</option>
+                  <option value="140">140 BPM</option>
+                </select>
+              </div>
+            </div>
+            <div id="parseErrorMsg" class="parse-error hidden" role="alert"></div>
+          </div>
+        </div>
+
+        <!-- 3. Audio & Microphone -->
+        <div class="ds-section">
+          <div class="ds-section__title">Audio &amp; Microphone</div>
+          <div class="ds-sheet prefs-group">
+            <div class="settings-grid">
+              <div class="ds-field prefs-span-full">
+                <div class="ds-field__head">
+                  <span class="ds-field__label">Live Input Level</span>
+                  <span id="rmsReadout" class="ds-field__value mono tabular">0.0%</span>
+                </div>
+                <div class="ds-meter level-track">
+                  <div id="levelMeterFill" class="ds-meter__fill ds-meter__fill--accent" style="width: 0%"></div>
+                  <div id="levelGateMarker" class="ds-meter__marker" style="left: 11.7%"></div>
+                </div>
+                <span class="field-sub">Orange mark shows the noise gate threshold</span>
+              </div>
+
+              <div class="ds-field">
+                <div class="ds-field__head">
+                  <label for="micGainRange" class="ds-field__label">Mic Gain Boost</label>
+                  <span id="micGainReadout" class="ds-field__value mono tabular">1.0×</span>
+                </div>
+                <input id="micGainRange" type="range" min="0.5" max="6.0" step="0.25" value="1.0" class="ds-slider" />
+              </div>
+
+              <div class="ds-field">
+                <div class="ds-field__head">
+                  <label for="gateRange" class="ds-field__label">Mic Noise Gate</label>
+                  <span id="gateReadout" class="ds-field__value mono tabular">1.4%</span>
+                </div>
+                <input id="gateRange" type="range" min="0.4" max="6.0" step="0.2" value="1.4" class="ds-slider" />
+              </div>
+
+              <div class="ds-field">
+                <div class="ds-field__head">
+                  <label for="holdTimeRange" class="ds-field__label">Hold Time</label>
+                  <span id="holdTimeReadout" class="ds-field__value mono tabular">300 ms</span>
+                </div>
+                <input id="holdTimeRange" type="range" min="150" max="750" step="50" value="300" class="ds-slider" />
+              </div>
+
+              <div class="ds-field">
+                <div class="ds-field__head">
+                  <label for="a4Range" class="ds-field__label">Tuning (A4)</label>
+                  <span id="a4Readout" class="ds-field__value mono tabular">440 Hz</span>
+                </div>
+                <input id="a4Range" type="range" min="432" max="446" step="1" value="440" class="ds-slider" />
+              </div>
+
+              <div class="ds-field prefs-span-full">
+                <label for="micDeviceSelect" class="ds-field__label">Microphone</label>
+                <select id="micDeviceSelect" class="ds-select">
+                  <option value="">Default Microphone</option>
+                </select>
+                <label class="ds-switch">
+                  <input id="rawAudioChk" type="checkbox" role="switch" class="ds-switch__input" checked />
+                  <span>Raw musical audio (disable echo and noise filters)</span>
+                </label>
+              </div>
+            </div>
+
+            <div id="lowSampleRateWarn" class="low-sr-warn hidden" role="status">
+              Low sample-rate mic detected (&le; 16 kHz, often Bluetooth). Use your phone&rsquo;s built-in microphone for sharper chord detection.
+            </div>
+
+            <hr class="ds-divider" />
+
+            <div class="settings-footer">
+              <span>Lift the sustain pedal cleanly between chords for best accuracy.</span>
+              <span id="audioTelemetryReadout" class="ds-badge ds-badge--neutral mono tabular">Audio idle</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- 4. Keyboard & Appearance -->
+        <div class="ds-section">
+          <div class="ds-section__title">Keyboard &amp; Appearance</div>
+          <div class="ds-sheet prefs-group">
+            <div class="settings-grid">
+              <div class="ds-field">
+                <label for="pianoRangeSelect" class="ds-field__label">Keyboard Range</label>
+                <select id="pianoRangeSelect" class="ds-select">
+                  <option value="auto" selected>Auto (fit chord)</option>
+                  <option value="low">C3 – F4</option>
+                  <option value="mid">F3 – B4</option>
+                  <option value="high">B3 – E5</option>
+                  <option value="full">Full (C3 – E5)</option>
+                </select>
+              </div>
+
+              <div class="ds-field">
+                <label for="themeSelect" class="ds-field__label">Color Theme</label>
+                <select id="themeSelect" class="ds-select">
+                  <option value="auto" selected>Auto (System)</option>
+                  <option value="dark">Dark</option>
+                  <option value="light">Light</option>
+                </select>
+              </div>
+
+              <div class="ds-field prefs-span-full">
+                <label for="strictnessSelect" class="ds-field__label">Chord Matching</label>
+                <select id="strictnessSelect" class="ds-select">
+                  <option value="exact" selected>Exact quality (C ≠ Cmaj7)</option>
+                  <option value="relaxed">Relaxed extensions (G7 matches G)</option>
+                </select>
+                <label class="ds-switch">
+                  <input id="enforceSlashChk" type="checkbox" role="switch" class="ds-switch__input" checked />
+                  <span>Check bass note on slash chords (e.g. G/B)</span>
+                </label>
+              </div>
+            </div>
+          </div>
+        </div>
+
+      </div>
+    </div>
+  </section>
 </body>
 </html>
