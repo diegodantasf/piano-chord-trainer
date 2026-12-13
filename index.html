@@ -3,8 +3,8 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-  <meta name="theme-color" content="#101114" media="(prefers-color-scheme: dark)" />
-  <meta name="theme-color" content="#f6f5f2" media="(prefers-color-scheme: light)" />
+  <meta name="theme-color" content="#111110" media="(prefers-color-scheme: dark)" />
+  <meta name="theme-color" content="#faf9f6" media="(prefers-color-scheme: light)" />
   <meta name="description" content="Real-time polyphonic piano chord sequence trainer powered by Web Audio FFT analysis." />
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
@@ -13,7 +13,9 @@
   <link rel="manifest" href="./manifest.webmanifest" />
   <link rel="icon" type="image/svg+xml" href="./icon.svg" />
   <link rel="apple-touch-icon" href="./icon.svg" />
-  <link rel="stylesheet" href="./styles.css" />
+  <link rel="stylesheet" href="./tokens.css" />
+  <link rel="stylesheet" href="./primitives.css" />
+  <link rel="stylesheet" href="./app.css" />
   <script defer src="./theory.js"></script>
   <script defer src="./dsp.js"></script>
   <script defer src="./audio-engine.js"></script>
@@ -25,11 +27,11 @@
 <body>
   <main class="app-shell">
 
-    <!-- Compact Seamless Header & Context Strip -->
+    <!-- Compact Header & Context Strip -->
     <header class="app-header">
       <div class="header-brand">
         <div class="brand-icon" aria-hidden="true">
-          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
             <rect x="2" y="4" width="20" height="16" rx="2"/>
             <line x1="7" y1="4" x2="7" y2="20"/>
             <line x1="12" y1="4" x2="12" y2="20"/>
@@ -49,23 +51,23 @@
       </div>
 
       <div class="header-context">
-        <select id="presetSelect" class="field-select preset-select" aria-label="Chord progression"></select>
-        <button id="quickSetupBtn" type="button" class="btn quick-setup-btn" aria-expanded="false" aria-controls="settingsPanel" title="Open piano, play style, and practice options">
+        <select id="presetSelect" class="ds-select preset-select" aria-label="Chord progression"></select>
+        <button id="quickSetupBtn" type="button" class="ds-btn ds-btn--secondary quick-setup-btn" aria-expanded="false" aria-controls="settingsPanel" title="Open piano, play style, and practice options">
           <span id="quickSetupText">Default · Block</span>
         </button>
       </div>
 
       <div class="header-actions">
-        <button id="toggleAudioBtn" type="button" class="btn btn-cta">
-          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <button id="toggleAudioBtn" type="button" class="ds-btn ds-btn--primary">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
             <path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/>
             <path d="M19 10v2a7 7 0 0 1-14 0v-2"/>
             <line x1="12" y1="19" x2="12" y2="22"/>
           </svg>
           <span id="toggleAudioText">Listen</span>
         </button>
-        <button id="settingsToggleBtn" type="button" class="btn btn-icon-only" aria-label="Options" aria-expanded="false" aria-controls="settingsPanel">
-          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <button id="settingsToggleBtn" type="button" class="ds-btn ds-btn--ghost ds-btn--icon" aria-label="Options" aria-expanded="false" aria-controls="settingsPanel">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
             <line x1="4" y1="6" x2="20" y2="6"/>
             <circle cx="9" cy="6" r="2" fill="currentColor"/>
             <line x1="4" y1="12" x2="20" y2="12"/>
@@ -77,48 +79,48 @@
       </div>
     </header>
 
-    <!-- Mic Diagnostics Banner (hidden until needed) -->
-    <div id="micAlertBanner" class="card alert-banner hidden" role="alert">
+    <!-- Mic Diagnostics Alert Sheet (hidden until needed) -->
+    <div id="micAlertBanner" class="ds-sheet alert-banner hidden" role="alert">
       <div class="alert-head">
         <div>
           <div id="micAlertTitle" class="alert-title">Microphone access unavailable</div>
           <p id="micAlertBody" class="alert-body"></p>
         </div>
-        <button id="dismissMicAlert" type="button" class="btn btn-icon-only" aria-label="Dismiss alert">✕</button>
+        <button id="dismissMicAlert" type="button" class="ds-btn ds-btn--ghost ds-btn--icon" aria-label="Dismiss alert">✕</button>
       </div>
       <div class="alert-actions">
-        <button id="switchSynthFromAlert" type="button" class="btn btn-cta">
+        <button id="switchSynthFromAlert" type="button" class="ds-btn ds-btn--primary">
           Try Built-in Test Piano (Live FFT)
         </button>
       </div>
     </div>
 
-    <!-- Collapsible Setup & Options Drawer -->
-    <section id="settingsPanel" class="card settings-panel hidden" aria-label="Setup and trainer options">
+    <!-- Collapsible Setup & Options Sheet -->
+    <section id="settingsPanel" class="ds-sheet settings-panel hidden" aria-label="Setup and trainer options">
 
       <!-- 1. Instrument & Style -->
-      <div class="drawer-section">
-        <div class="drawer-section-title">Instrument &amp; Style</div>
+      <div class="ds-section">
+        <div class="ds-section__title">Instrument &amp; Style</div>
         <div class="drawer-row-3">
-          <div class="setting-group">
-            <span class="setting-label">Input</span>
-            <div class="mode-switch" role="group" aria-label="Audio input mode">
-              <button id="modeMicBtn" type="button" class="mode-btn is-active" aria-pressed="true">Microphone</button>
-              <button id="modeSynthBtn" type="button" class="mode-btn" aria-pressed="false">Test Piano</button>
+          <div class="ds-field">
+            <span class="ds-field__label">Input</span>
+            <div class="ds-segmented" role="group" aria-label="Audio input mode">
+              <button id="modeMicBtn" type="button" class="ds-segmented__item is-active" aria-pressed="true">Microphone</button>
+              <button id="modeSynthBtn" type="button" class="ds-segmented__item" aria-pressed="false">Test Piano</button>
             </div>
           </div>
 
-          <div class="setting-group">
-            <label for="pianoProfileSelect" class="setting-label">Piano Model</label>
-            <select id="pianoProfileSelect" class="field-select">
+          <div class="ds-field">
+            <label for="pianoProfileSelect" class="ds-field__label">Piano Model</label>
+            <select id="pianoProfileSelect" class="ds-select">
               <option value="default" selected>Default Piano</option>
               <option value="clp845">Yamaha CLP-845</option>
             </select>
           </div>
 
-          <div class="setting-group">
-            <label for="playStyleSelect" class="setting-label">Play Style</label>
-            <select id="playStyleSelect" class="field-select">
+          <div class="ds-field">
+            <label for="playStyleSelect" class="ds-field__label">Play Style</label>
+            <select id="playStyleSelect" class="ds-select">
               <option value="block" selected>Block Chords</option>
               <option value="free">Broken / Any Timing</option>
             </select>
@@ -126,25 +128,27 @@
         </div>
       </div>
 
+      <hr class="ds-divider" />
+
       <!-- 2. Sequence & Rhythm -->
-      <div class="drawer-section">
-        <div class="drawer-section-title">Sequence &amp; Rhythm</div>
+      <div class="ds-section">
+        <div class="ds-section__title">Sequence &amp; Rhythm</div>
         <div class="rhythm-grid">
           <form id="customSeqForm" class="custom-seq-form">
-            <input id="customSeqInput" type="text" class="field-input mono" placeholder="Custom: Cmaj7 Am7 Dm7 G7" autocomplete="off" autocapitalize="characters" spellcheck="false" aria-label="Custom chord sequence" />
-            <button id="loadCustomSeqBtn" type="submit" class="btn btn-tonal">Load</button>
+            <input id="customSeqInput" type="text" class="ds-input mono" placeholder="Custom: Cmaj7 Am7 Dm7 G7" autocomplete="off" autocapitalize="characters" spellcheck="false" aria-label="Custom chord sequence" />
+            <button id="loadCustomSeqBtn" type="submit" class="ds-btn ds-btn--secondary">Load</button>
           </form>
 
           <div class="rhythm-tools">
-            <label class="check-pill">
-              <input id="loopToggle" type="checkbox" />
+            <label class="ds-switch ds-switch--compact">
+              <input id="loopToggle" type="checkbox" role="switch" class="ds-switch__input" />
               <span>Loop</span>
             </label>
-            <button id="metroToggleBtn" type="button" class="btn">
+            <button id="metroToggleBtn" type="button" class="ds-btn ds-btn--secondary" aria-pressed="false">
               <span id="metroBeatDot" class="metro-dot"></span>
               <span>Metronome</span>
             </button>
-            <select id="bpmSelect" aria-label="Metronome BPM" class="field-select mono tabular">
+            <select id="bpmSelect" aria-label="Metronome BPM" class="ds-select tabular">
               <option value="60">60 BPM</option>
               <option value="75">75 BPM</option>
               <option value="90" selected>90 BPM</option>
@@ -157,64 +161,66 @@
         <div id="parseErrorMsg" class="parse-error hidden" role="alert"></div>
       </div>
 
+      <hr class="ds-divider" />
+
       <!-- 3. Audio & Appearance -->
-      <div class="drawer-section">
-        <div class="drawer-section-title">Audio &amp; Appearance</div>
+      <div class="ds-section">
+        <div class="ds-section__title">Audio &amp; Appearance</div>
         <div class="settings-grid">
-          <div class="setting-group">
-            <div class="setting-label-row">
-              <label for="holdTimeRange" class="setting-label">Hold Time</label>
-              <span id="holdTimeReadout" class="setting-value mono tabular">300 ms</span>
+          <div class="ds-field">
+            <div class="ds-field__head">
+              <label for="holdTimeRange" class="ds-field__label">Hold Time</label>
+              <span id="holdTimeReadout" class="ds-field__value mono tabular">300 ms</span>
             </div>
-            <input id="holdTimeRange" type="range" min="150" max="750" step="50" value="300" class="range-input" />
+            <input id="holdTimeRange" type="range" min="150" max="750" step="50" value="300" class="ds-slider" />
           </div>
 
-          <div class="setting-group">
-            <div class="setting-label-row">
-              <label for="micGainRange" class="setting-label">Mic Gain Boost</label>
-              <span id="micGainReadout" class="setting-value mono tabular">1.0×</span>
+          <div class="ds-field">
+            <div class="ds-field__head">
+              <label for="micGainRange" class="ds-field__label">Mic Gain Boost</label>
+              <span id="micGainReadout" class="ds-field__value mono tabular">1.0×</span>
             </div>
-            <input id="micGainRange" type="range" min="0.5" max="6.0" step="0.25" value="1.0" class="range-input" />
+            <input id="micGainRange" type="range" min="0.5" max="6.0" step="0.25" value="1.0" class="ds-slider" />
           </div>
 
-          <div class="setting-group">
-            <div class="setting-label-row">
-              <label for="gateRange" class="setting-label">Mic Noise Gate</label>
-              <span id="gateReadout" class="setting-value mono tabular">1.4%</span>
+          <div class="ds-field">
+            <div class="ds-field__head">
+              <label for="gateRange" class="ds-field__label">Mic Noise Gate</label>
+              <span id="gateReadout" class="ds-field__value mono tabular">1.4%</span>
             </div>
-            <input id="gateRange" type="range" min="0.4" max="6.0" step="0.2" value="1.4" class="range-input" />
+            <input id="gateRange" type="range" min="0.4" max="6.0" step="0.2" value="1.4" class="ds-slider" />
           </div>
 
-          <div class="setting-group">
-            <div class="setting-label-row">
-              <label for="a4Range" class="setting-label">Tuning (A4)</label>
-              <span id="a4Readout" class="setting-value mono tabular">440 Hz</span>
+          <div class="ds-field">
+            <div class="ds-field__head">
+              <label for="a4Range" class="ds-field__label">Tuning (A4)</label>
+              <span id="a4Readout" class="ds-field__value mono tabular">440 Hz</span>
             </div>
-            <input id="a4Range" type="range" min="432" max="446" step="1" value="440" class="range-input" />
+            <input id="a4Range" type="range" min="432" max="446" step="1" value="440" class="ds-slider" />
           </div>
 
-          <div class="setting-group">
-            <label for="micDeviceSelect" class="setting-label">Microphone</label>
-            <select id="micDeviceSelect" class="field-select">
+          <div class="ds-field">
+            <label for="micDeviceSelect" class="ds-field__label">Microphone</label>
+            <select id="micDeviceSelect" class="ds-select">
               <option value="">Default Microphone</option>
             </select>
-            <label class="check-row">
-              <input id="rawAudioChk" type="checkbox" checked />
-              <span>Raw Musical Audio (disable echo/noise filters)</span>
+            <label class="ds-switch">
+              <input id="rawAudioChk" type="checkbox" role="switch" class="ds-switch__input" checked />
+              <span>Raw musical audio (disable echo and noise filters)</span>
             </label>
           </div>
 
-          <div class="setting-group">
-            <label for="strictnessSelect" class="setting-label">Matching &amp; Theme</label>
-            <select id="strictnessSelect" class="field-select">
+          <div class="ds-field">
+            <label for="strictnessSelect" class="ds-field__label">Matching &amp; Theme</label>
+            <select id="strictnessSelect" class="ds-select">
               <option value="exact" selected>Exact quality (C ≠ Cmaj7)</option>
               <option value="relaxed">Relaxed extensions (G7 matches G)</option>
             </select>
-            <label class="check-row">
-              <input id="enforceSlashChk" type="checkbox" checked />
+            <label class="ds-switch">
+              <input id="enforceSlashChk" type="checkbox" role="switch" class="ds-switch__input" checked />
               <span>Check bass note on slash chords (e.g. G/B)</span>
             </label>
-            <select id="themeSelect" class="field-select" aria-label="Color theme">
+            <select id="themeSelect" class="ds-select" aria-label="Color theme">
               <option value="auto" selected>Theme: Auto (System)</option>
               <option value="dark">Theme: Dark</option>
               <option value="light">Theme: Light</option>
@@ -227,50 +233,52 @@
         Low sample-rate mic detected (&le; 16 kHz, often Bluetooth). Use your phone&rsquo;s built-in microphone for sharper chord detection.
       </div>
 
+      <hr class="ds-divider" />
+
       <div class="settings-footer">
         <span>Lift the sustain pedal cleanly between chords for best accuracy.</span>
-        <span id="audioTelemetryReadout" class="telemetry-pill mono tabular">Audio idle</span>
+        <span id="audioTelemetryReadout" class="ds-badge ds-badge--neutral mono tabular">Audio idle</span>
       </div>
     </section>
 
-    <!-- Unified Calm Practice Stage -->
-    <section class="card practice-stage" aria-label="Practice stage">
+    <!-- Flat Architectural Practice Stage -->
+    <section class="practice-stage" aria-label="Practice stage">
       <div class="stage-primary">
-        <!-- Sequence Strip -->
+        <!-- Musician's Progression Strip -->
         <div class="rail-block">
           <div class="rail-header">
             <div class="rail-status">
               <span id="progressSummary">Step 1 of 4</span>
               <span class="rail-sep" aria-hidden="true">·</span>
-              <span id="lapBadge" class="lap-badge mono tabular hidden">Lap 1</span>
-              <span id="timerReadout" class="rail-timer mono tabular">0.0s</span>
+              <span id="lapBadge" class="ds-badge ds-badge--neutral mono tabular hidden">Lap 1</span>
+              <span id="timerReadout" class="mono tabular">0.0s</span>
             </div>
             <div class="rail-actions">
-              <button id="resetSeqBtn" type="button" class="btn btn-icon-only btn-ghost" aria-label="Restart sequence" title="Restart sequence">
-                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <button id="resetSeqBtn" type="button" class="ds-btn ds-btn--ghost ds-btn--icon" aria-label="Restart sequence" title="Restart sequence">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                   <path d="M3 12a9 9 0 1 0 3-6.7L3 8"/>
                   <path d="M3 3v5h5"/>
                 </svg>
               </button>
-              <button id="skipChordBtn" type="button" class="btn btn-ghost-link">Skip →</button>
+              <button id="skipChordBtn" type="button" class="ds-btn ds-btn--link">Skip →</button>
             </div>
           </div>
           <div id="sequenceRail" class="sequence-rail no-scrollbar"></div>
         </div>
 
-        <!-- Completion Banner -->
-        <div id="completionBanner" class="completion-banner hidden" role="status">
+        <!-- Completion Sheet -->
+        <div id="completionBanner" class="ds-sheet completion-banner hidden" role="status">
           <div>
             <div class="completion-title">Sequence Complete!</div>
             <div id="completionStats" class="completion-stats"></div>
           </div>
           <div class="completion-actions">
-            <button id="playAgainBtn" type="button" class="btn btn-cta">Practice Again</button>
-            <button id="nextPresetBtn" type="button" class="btn btn-tonal">Next →</button>
+            <button id="playAgainBtn" type="button" class="ds-btn ds-btn--primary">Practice Again</button>
+            <button id="nextPresetBtn" type="button" class="ds-btn ds-btn--secondary">Next →</button>
           </div>
         </div>
 
-        <!-- Unified Target <-> Sticky Detected Chord Hero -->
+        <!-- Target <-> Sticky Detected Chord Hero -->
         <div class="chord-hero">
           <div class="hero-pane hero-target">
             <div class="pane-head">
@@ -286,7 +294,7 @@
           <div id="detectorPanel" class="hero-pane hero-detector" data-detect-state="idle">
             <div class="pane-head detector-head">
               <span class="hero-eyebrow">Heard</span>
-              <span id="matchStatusPill" class="match-pill">Ready</span>
+              <span id="matchStatusPill" class="ds-badge ds-badge--neutral" aria-live="polite" aria-atomic="true">Ready</span>
             </div>
             <div class="chord-readout-row">
               <span id="detectedChordName" class="chord-big">—</span>
@@ -295,34 +303,34 @@
           </div>
         </div>
 
-        <!-- Live Hold Progress & Stage Actions -->
+        <!-- Live Hold Progress & Secondary Stage Actions -->
         <div class="stage-controls">
           <div class="hold-section">
             <div class="feedback-row">
-              <span id="feedbackHint" class="feedback-hint">Tap Listen to start</span>
+              <span id="feedbackHint" class="feedback-hint" aria-live="polite" aria-atomic="true">Tap Listen to start</span>
               <span id="confidenceReadout" class="mono tabular">0%</span>
             </div>
-            <div class="progress-track">
-              <div id="holdProgressBar" class="progress-fill" style="width: 0%"></div>
+            <div class="ds-meter">
+              <div id="holdProgressBar" class="ds-meter__fill ds-meter__fill--success" style="width: 0%"></div>
             </div>
           </div>
 
           <div class="stage-action-row">
-            <button id="hearTargetBtn" type="button" class="btn btn-tonal" title="Hear how the target chord sounds">
-              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <button id="hearTargetBtn" type="button" class="ds-btn ds-btn--secondary" title="Hear how the target chord sounds">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                 <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/>
                 <path d="M15.54 8.46a5 5 0 0 1 0 7.07"/>
               </svg>
               <span>Hear</span>
             </button>
-            <button id="cycleInversionBtn" type="button" class="btn btn-tonal" title="Switch displayed piano voicing inversion (any inversion works)">
+            <button id="cycleInversionBtn" type="button" class="ds-btn ds-btn--secondary" title="Switch displayed piano voicing inversion (any inversion works)">
               <span id="inversionLabel">Root pos</span>
             </button>
           </div>
         </div>
       </div>
 
-      <!-- Tactile Piano Keyboard Section -->
+      <!-- Tactile Clavinova Piano Keyboard Section -->
       <div class="stage-keyboard">
         <div class="piano-toolbar">
           <div class="piano-legend">
@@ -330,7 +338,7 @@
             <span class="legend-item"><span class="swatch swatch-matched"></span>Matched</span>
             <span class="legend-item"><span class="swatch swatch-extra"></span>Extra</span>
           </div>
-          <select id="pianoRangeSelect" class="field-select piano-range-select" aria-label="Piano keyboard range">
+          <select id="pianoRangeSelect" class="ds-select ds-select--ghost piano-range-select" aria-label="Piano keyboard range">
             <option value="auto" selected>Range: Auto</option>
             <option value="low">C3 – F4</option>
             <option value="mid">F3 – B4</option>
@@ -341,7 +349,7 @@
 
         <div class="piano-scroll no-scrollbar">
           <div id="pianoFrame" class="piano-frame">
-            <svg id="pianoSvg" viewBox="0 0 782 194" role="img" aria-label="Interactive piano keyboard showing target and detected chord notes"></svg>
+            <svg id="pianoSvg" viewBox="0 0 782 195" role="img" aria-label="Interactive piano keyboard showing target and detected chord notes"></svg>
           </div>
         </div>
       </div>
@@ -356,18 +364,18 @@
       </div>
     </section>
 
-    <!-- Slim Collapsible Spectrum Footer (Collapsed by Default) -->
-    <section class="card chroma-card" aria-label="Live pitch spectrum">
+    <!-- Slim Hairline Spectrum Footer (Collapsed by Default) -->
+    <section class="chroma-card" aria-label="Live pitch spectrum">
       <div class="chroma-bar">
-        <button id="chromaToggleBtn" type="button" class="btn btn-chroma-toggle" aria-expanded="false" aria-controls="chromaBody">
+        <button id="chromaToggleBtn" type="button" class="ds-btn ds-btn--ghost chroma-toggle-btn" aria-expanded="false" aria-controls="chromaBody">
           <span>Spectrum</span>
           <span class="chroma-chevron" aria-hidden="true">▾</span>
         </button>
         <div class="level-meter-group">
           <span>Level</span>
-          <div class="level-track">
-            <div id="levelMeterFill" class="level-fill" style="width: 0%"></div>
-            <div id="levelGateMarker" class="level-gate" style="left: 11.7%"></div>
+          <div class="ds-meter level-track">
+            <div id="levelMeterFill" class="ds-meter__fill ds-meter__fill--accent" style="width: 0%"></div>
+            <div id="levelGateMarker" class="ds-meter__marker" style="left: 11.7%"></div>
           </div>
           <span id="rmsReadout" class="rms-readout mono tabular">0.0%</span>
         </div>

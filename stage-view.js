@@ -14,6 +14,14 @@
     return `Bass: ${formatPc(bassPc, useFlats)}${midiOctave(bassMidi)}`;
   }
 
+  const BADGE_CLASS_BY_STATE = {
+    idle: 'ds-badge ds-badge--neutral',
+    sticky: 'ds-badge ds-badge--accent',
+    live: 'ds-badge ds-badge--accent',
+    match: 'ds-badge ds-badge--success',
+    warn: 'ds-badge ds-badge--warning',
+  };
+
   // ===========================================================================
   // PRACTICE STAGE VIEW
   // Owns sequence rail, target chord & pills, confirmed-gated sticky detector
@@ -27,6 +35,17 @@
 
       this.targetNotePills = [];
       this.activeStepMiniBar = null;
+      this.lastBadgeClass = '';
+    }
+
+    setDetectorState(state, pillText) {
+      this.el.detectorPanel.dataset.detectState = state;
+      const badgeClass = BADGE_CLASS_BY_STATE[state] || BADGE_CLASS_BY_STATE.idle;
+      if (this.lastBadgeClass !== badgeClass) {
+        this.el.matchStatusPill.className = badgeClass;
+        this.lastBadgeClass = badgeClass;
+      }
+      this.el.matchStatusPill.textContent = pillText;
     }
 
     updateLevelMeter(rms) {
@@ -52,8 +71,7 @@
     showCompletion(statsText) {
       this.el.completionStats.textContent = statsText;
       this.el.completionBanner.classList.remove('hidden');
-      this.el.detectorPanel.dataset.detectState = 'match';
-      this.el.matchStatusPill.textContent = 'Finished!';
+      this.setDetectorState('match', 'Finished!');
     }
 
     hideCompletion() {
@@ -82,15 +100,14 @@
         btn.type = 'button';
         btn.dataset.step = String(idx);
         btn.className = 'step-card ' + (isCurrent ? 'is-current' : isDone ? 'is-done' : 'is-upcoming');
+        if (isCurrent) btn.setAttribute('aria-current', 'step');
+        const statusSuffix = isCurrent ? ', current' : isDone ? ', completed' : '';
+        btn.setAttribute('aria-label', `Step ${idx + 1}: ${ch.displayName}${statusSuffix}`);
 
         const topRow = document.createElement('div');
         topRow.className = 'step-top';
         topRow.innerHTML = `<span class="mono">${idx + 1}</span>` +
-          (isDone
-            ? '<span class="step-check">✓</span>'
-            : isCurrent
-              ? '<span class="step-dot"></span>'
-              : '');
+          (isDone ? '<span class="step-check">✓</span>' : '');
 
         const chordEl = document.createElement('div');
         chordEl.className = 'step-chord';
@@ -183,7 +200,7 @@
         const isCurrent = currentTarget && ch.displayName === currentTarget.displayName;
         const btn = document.createElement('button');
         btn.type = 'button';
-        btn.className = 'synth-pad-btn' + (isCurrent ? ' is-target' : '');
+        btn.className = 'ds-btn ds-btn--secondary synth-pad-btn' + (isCurrent ? ' is-target' : '');
         btn.textContent = ch.displayName;
         btn.addEventListener('click', () => this.onPadClick(ch));
         this.el.synthChordPads.appendChild(btn);
@@ -205,11 +222,10 @@
       }
 
       if (!running) {
-        this.el.detectorPanel.dataset.detectState = 'idle';
         this.el.detectedChordName.textContent = '—';
         this.el.detectedBassReadout.textContent = '';
         this.el.confidenceReadout.textContent = '0%';
-        this.el.matchStatusPill.textContent = 'Ready';
+        this.setDetectorState('idle', 'Ready');
         this.el.feedbackHint.textContent = mode === 'mic'
           ? 'Tap Listen to start'
           : 'Tap Start or a chord pad below';
@@ -231,33 +247,26 @@
         const matchRes = snap.matchRes || { match: false, reason: 'wrong_chord' };
 
         if (matchRes.match && snap.needReattack) {
-          this.el.detectorPanel.dataset.detectState = 'live';
-          this.el.matchStatusPill.textContent = `Re-strike ${target.displayName}`;
+          this.setDetectorState('live', `Re-strike ${target.displayName}`);
           this.el.feedbackHint.textContent = 'Same chord twice in a row — release briefly and strike again.';
         } else if (matchRes.match && playStyle === 'block' && snap.blockSyncState === 'rejected') {
-          this.el.detectorPanel.dataset.detectState = 'warn';
-          this.el.matchStatusPill.textContent = 'Play as block';
+          this.setDetectorState('warn', 'Play as block');
           this.el.feedbackHint.textContent = 'Play as a block chord — strike keys together.';
         } else if (matchRes.match && playStyle === 'block' && snap.blockSyncState === 'waiting') {
-          this.el.detectorPanel.dataset.detectState = 'live';
-          this.el.matchStatusPill.textContent = 'Live';
+          this.setDetectorState('live', 'Live');
           this.el.feedbackHint.textContent = `Strike all keys of ${target.displayName} together.`;
         } else if (matchRes.match) {
-          this.el.detectorPanel.dataset.detectState = 'match';
-          this.el.matchStatusPill.textContent = `Holding ${Math.round(holdPct)}%`;
+          this.setDetectorState('match', `Holding ${Math.round(holdPct)}%`);
           this.el.feedbackHint.textContent = `Great ${target.displayName}! Hold steady to lock in…`;
         } else if (snap.prevCompletedKey && confirmed.key === snap.prevCompletedKey) {
-          this.el.detectorPanel.dataset.detectState = 'live';
-          this.el.matchStatusPill.textContent = `Next: ${target.displayName}`;
+          this.setDetectorState('live', `Next: ${target.displayName}`);
           this.el.feedbackHint.textContent = `Great! Release ${detName} and play ${target.displayName}.`;
         } else if (matchRes.reason === 'wrong_bass') {
-          this.el.detectorPanel.dataset.detectState = 'warn';
-          this.el.matchStatusPill.textContent = 'Check bass note';
+          this.setDetectorState('warn', 'Check bass note');
           const wantBass = formatPc(target.slashBassPc, useFlats);
           this.el.feedbackHint.textContent = `Chord matches, but lowest note should be ${wantBass}.`;
         } else {
-          this.el.detectorPanel.dataset.detectState = 'warn';
-          this.el.matchStatusPill.textContent = 'Wrong chord';
+          this.setDetectorState('warn', 'Wrong chord');
           const missing = target.pitchClasses
             .filter(pc => !detChord.pcSet.has(pc))
             .map(pc => formatPc(pc, useFlats));
@@ -272,19 +281,18 @@
       if (snap && snap.lastRecognized) {
         const sticky = snap.lastRecognized;
         const stickyName = formatPc(sticky.chord.root, useFlats) + sticky.chord.label;
-        this.el.detectorPanel.dataset.detectState = 'sticky';
         this.el.detectedChordName.textContent = stickyName;
         this.el.detectedBassReadout.textContent = formatBassLabel(sticky.bassPc, sticky.bassMidi, useFlats);
         this.el.confidenceReadout.textContent = '0%';
 
         if (snap.micPreviewMuted) {
-          this.el.matchStatusPill.textContent = 'Reference';
+          this.setDetectorState('sticky', 'Reference');
           this.el.feedbackHint.textContent = 'Mic paused briefly during chord preview.';
         } else if (snap.needReattack) {
-          this.el.matchStatusPill.textContent = `Re-strike ${target.displayName}`;
+          this.setDetectorState('sticky', `Re-strike ${target.displayName}`);
           this.el.feedbackHint.textContent = `Lift and play ${target.displayName} again for the next step.`;
         } else {
-          this.el.matchStatusPill.textContent = 'Last heard';
+          this.setDetectorState('sticky', 'Last heard');
           this.el.feedbackHint.textContent = playStyle === 'block'
             ? `Play ${target.displayName} as a block chord.`
             : `Play ${target.displayName} clearly on your piano.`;
@@ -293,20 +301,20 @@
       }
 
       // Idle state (no confirmed chord yet in this run)
-      this.el.detectorPanel.dataset.detectState = 'idle';
       this.el.detectedChordName.textContent = '—';
       this.el.detectedBassReadout.textContent = '';
       this.el.confidenceReadout.textContent = '0%';
       if (snap && snap.micPreviewMuted) {
-        this.el.matchStatusPill.textContent = 'Reference';
+        this.setDetectorState('idle', 'Reference');
         this.el.feedbackHint.textContent = 'Mic paused briefly during chord preview.';
       } else if (snap && snap.isConfirmedSingleNote) {
-        this.el.matchStatusPill.textContent = 'Play full chord';
+        this.setDetectorState('idle', 'Play full chord');
         this.el.feedbackHint.textContent = 'Hearing a single note — press all notes of the chord together.';
       } else {
-        this.el.matchStatusPill.textContent = snap && snap.needReattack
-          ? `Re-strike ${target.displayName}`
-          : 'Listening…';
+        this.setDetectorState(
+          'idle',
+          snap && snap.needReattack ? `Re-strike ${target.displayName}` : 'Listening…'
+        );
         this.el.feedbackHint.textContent = snap && snap.needReattack
           ? `Lift and play ${target.displayName} again for the next step.`
           : (playStyle === 'block'

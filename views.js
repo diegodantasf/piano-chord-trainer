@@ -117,7 +117,7 @@
       const blackH = 114;
       const labelFontSize = whiteMidis.length <= 12 ? 15 : 13;
 
-      svg.setAttribute('viewBox', `0 0 ${totalW} 194`);
+      svg.setAttribute('viewBox', `0 0 ${totalW} 195`);
 
       const ns = 'http://www.w3.org/2000/svg';
 
@@ -142,7 +142,23 @@
       };
       defs.appendChild(makeGrad('keyGradWhite', '--piano-white-top', '--piano-white-bot'));
       defs.appendChild(makeGrad('keyGradBlack', '--piano-black-top', '--piano-black-bot'));
+      defs.appendChild(makeGrad('keyGradTargetW', '--piano-target-w-top', '--piano-target-w-bot'));
+      defs.appendChild(makeGrad('keyGradMatchedW', '--piano-matched-w-top', '--piano-matched-w-bot'));
+      defs.appendChild(makeGrad('keyGradExtraW', '--piano-extra-w-top', '--piano-extra-w-bot'));
+      defs.appendChild(makeGrad('keyGradTargetB', '--piano-target-b-top', '--piano-target-b-bot'));
+      defs.appendChild(makeGrad('keyGradMatchedB', '--piano-matched-b-top', '--piano-matched-b-bot'));
+      defs.appendChild(makeGrad('keyGradExtraB', '--piano-extra-b-top', '--piano-extra-b-bot'));
       svg.appendChild(defs);
+
+      // Straight acoustic red-felt strip spanning the top key lip
+      const felt = document.createElementNS(ns, 'rect');
+      felt.setAttribute('x', '1');
+      felt.setAttribute('y', '0');
+      felt.setAttribute('width', String(totalW - 2));
+      felt.setAttribute('height', '3');
+      felt.setAttribute('rx', '1.5');
+      felt.setAttribute('fill', 'var(--piano-felt)');
+      svg.appendChild(felt);
 
       const whiteGroup = document.createElementNS(ns, 'g');
       const blackGroup = document.createElementNS(ns, 'g');
@@ -155,35 +171,61 @@
 
         const rect = document.createElementNS(ns, 'rect');
         rect.setAttribute('x', x.toFixed(2));
-        rect.setAttribute('y', '2');
+        rect.setAttribute('y', '3');
         rect.setAttribute('width', w.toFixed(2));
         rect.setAttribute('height', String(h));
         rect.setAttribute('rx', isBlack ? '4' : '5');
         rect.setAttribute('stroke', isBlack ? 'var(--piano-black-stroke)' : 'var(--piano-white-stroke)');
-        rect.setAttribute('stroke-width', isBlack ? '1' : '1.2');
+        rect.setAttribute('stroke-width', isBlack ? '1' : '1.1');
         rect.setAttribute('fill', isBlack ? 'url(#keyGradBlack)' : 'url(#keyGradWhite)');
 
         const dot = document.createElementNS(ns, 'circle');
         dot.setAttribute('cx', (x + w / 2).toFixed(2));
-        dot.setAttribute('cy', String(isBlack ? h - 30 : h - 44));
-        dot.setAttribute('r', isBlack ? '4.2' : '5.2');
-        dot.setAttribute('fill', 'transparent');
+        dot.setAttribute('cy', String(isBlack ? h - 29 : h - 43));
+        dot.setAttribute('r', isBlack ? '3.8' : '4.6');
+        dot.setAttribute('fill', 'none');
+        dot.setAttribute('stroke', 'none');
+        dot.setAttribute('stroke-width', isBlack ? '1.7' : '1.9');
+
+        const diamondSize = isBlack ? 5.4 : 6.6;
+        const dcx = x + w / 2;
+        const dcy = isBlack ? h - 29 : h - 43;
+        const diamond = document.createElementNS(ns, 'rect');
+        diamond.setAttribute('x', (dcx - diamondSize / 2).toFixed(2));
+        diamond.setAttribute('y', (dcy - diamondSize / 2).toFixed(2));
+        diamond.setAttribute('width', String(diamondSize));
+        diamond.setAttribute('height', String(diamondSize));
+        diamond.setAttribute('rx', '0.8');
+        diamond.setAttribute('transform', `rotate(45 ${dcx.toFixed(2)} ${dcy})`);
+        diamond.setAttribute('fill', 'none');
 
         const label = document.createElementNS(ns, 'text');
         label.setAttribute('x', (x + w / 2).toFixed(2));
-        label.setAttribute('y', String(isBlack ? h - 10 : h - 14));
+        label.setAttribute('y', String(isBlack ? h - 9 : h - 13));
         label.setAttribute('text-anchor', 'middle');
         label.setAttribute('font-size', String(isBlack ? Math.max(12, labelFontSize - 2) : labelFontSize));
-        label.setAttribute('font-weight', '700');
+        label.setAttribute('font-weight', '600');
         label.setAttribute('fill', isBlack ? 'var(--piano-black-label)' : 'var(--piano-white-label)');
         const noteName = SHARP_NAMES[midi % 12];
         label.textContent = isBlack ? '' : (midi % 12 === 0 ? `C${midiOctave(midi)}` : noteName);
 
         g.appendChild(rect);
+        if (isBlack) {
+          const rim = document.createElementNS(ns, 'line');
+          rim.setAttribute('x1', (x + 3).toFixed(2));
+          rim.setAttribute('x2', (x + w - 3).toFixed(2));
+          rim.setAttribute('y1', '4.5');
+          rim.setAttribute('y2', '4.5');
+          rim.setAttribute('stroke', 'var(--piano-black-rim)');
+          rim.setAttribute('stroke-width', '1');
+          rim.setAttribute('stroke-linecap', 'round');
+          g.appendChild(rim);
+        }
         g.appendChild(dot);
+        g.appendChild(diamond);
         g.appendChild(label);
         parent.appendChild(g);
-        this.keyElements.set(midi, { rect, dot, label, isBlack });
+        this.keyElements.set(midi, { g, rect, dot, diamond, label, isBlack });
 
         g.addEventListener('pointerdown', (e) => {
           e.preventDefault();
@@ -238,28 +280,48 @@
         const isCorrectNote = targetPcSet.has(pc);
 
         if (isTargetKey && (isHeardExact || isHeardPc)) {
-          parts.rect.setAttribute('fill', 'var(--success)');
-          parts.dot.setAttribute('fill', 'var(--success-foreground)');
-          parts.label.setAttribute('fill', 'var(--success-foreground)');
+          parts.g.dataset.keyState = 'matched';
+          parts.rect.setAttribute('fill', parts.isBlack ? 'url(#keyGradMatchedB)' : 'url(#keyGradMatchedW)');
+          parts.rect.setAttribute('stroke', parts.isBlack ? 'var(--piano-black-stroke)' : 'var(--success-7)');
+          parts.dot.setAttribute('fill', parts.isBlack ? 'var(--piano-matched-b-ink)' : 'var(--piano-matched-w-dot)');
+          parts.dot.setAttribute('stroke', 'none');
+          parts.diamond.setAttribute('fill', 'none');
+          parts.label.setAttribute('fill', parts.isBlack ? 'var(--piano-matched-b-ink)' : 'var(--piano-matched-w-ink)');
           parts.label.textContent = formatPc(pc, useFlats);
         } else if (isHeardExact && isCorrectNote) {
-          parts.rect.setAttribute('fill', 'var(--success)');
-          parts.dot.setAttribute('fill', 'transparent');
-          parts.label.setAttribute('fill', 'var(--success-foreground)');
+          parts.g.dataset.keyState = 'matched';
+          parts.rect.setAttribute('fill', parts.isBlack ? 'url(#keyGradMatchedB)' : 'url(#keyGradMatchedW)');
+          parts.rect.setAttribute('stroke', parts.isBlack ? 'var(--piano-black-stroke)' : 'var(--success-7)');
+          parts.dot.setAttribute('fill', parts.isBlack ? 'var(--piano-matched-b-ink)' : 'var(--piano-matched-w-dot)');
+          parts.dot.setAttribute('stroke', 'none');
+          parts.diamond.setAttribute('fill', 'none');
+          parts.label.setAttribute('fill', parts.isBlack ? 'var(--piano-matched-b-ink)' : 'var(--piano-matched-w-ink)');
           parts.label.textContent = formatPc(pc, useFlats);
         } else if (isHeardExact && !isCorrectNote) {
-          parts.rect.setAttribute('fill', 'var(--warning)');
-          parts.dot.setAttribute('fill', 'transparent');
-          parts.label.setAttribute('fill', 'var(--warning-foreground)');
+          parts.g.dataset.keyState = 'extra';
+          parts.rect.setAttribute('fill', parts.isBlack ? 'url(#keyGradExtraB)' : 'url(#keyGradExtraW)');
+          parts.rect.setAttribute('stroke', parts.isBlack ? 'var(--piano-black-stroke)' : 'var(--warning-7)');
+          parts.dot.setAttribute('fill', 'none');
+          parts.dot.setAttribute('stroke', 'none');
+          parts.diamond.setAttribute('fill', parts.isBlack ? 'var(--piano-extra-b-ink)' : 'var(--piano-extra-w-ink)');
+          parts.label.setAttribute('fill', parts.isBlack ? 'var(--piano-extra-b-ink)' : 'var(--piano-extra-w-ink)');
           parts.label.textContent = formatPc(pc, useFlats);
         } else if (isTargetKey) {
-          parts.rect.setAttribute('fill', 'var(--primary)');
-          parts.dot.setAttribute('fill', 'var(--primary-foreground)');
-          parts.label.setAttribute('fill', 'var(--primary-foreground)');
+          parts.g.dataset.keyState = 'target';
+          parts.rect.setAttribute('fill', parts.isBlack ? 'url(#keyGradTargetB)' : 'url(#keyGradTargetW)');
+          parts.rect.setAttribute('stroke', parts.isBlack ? 'var(--piano-black-stroke)' : 'var(--accent-7)');
+          parts.dot.setAttribute('fill', 'none');
+          parts.dot.setAttribute('stroke', parts.isBlack ? 'var(--piano-target-b-ink)' : 'var(--piano-target-w-dot)');
+          parts.diamond.setAttribute('fill', 'none');
+          parts.label.setAttribute('fill', parts.isBlack ? 'var(--piano-target-b-ink)' : 'var(--piano-target-w-ink)');
           parts.label.textContent = formatPc(pc, useFlats);
         } else {
+          parts.g.dataset.keyState = '';
           parts.rect.setAttribute('fill', parts.isBlack ? 'url(#keyGradBlack)' : 'url(#keyGradWhite)');
-          parts.dot.setAttribute('fill', 'transparent');
+          parts.rect.setAttribute('stroke', parts.isBlack ? 'var(--piano-black-stroke)' : 'var(--piano-white-stroke)');
+          parts.dot.setAttribute('fill', 'none');
+          parts.dot.setAttribute('stroke', 'none');
+          parts.diamond.setAttribute('fill', 'none');
           parts.label.setAttribute('fill', parts.isBlack ? 'var(--piano-black-label)' : 'var(--piano-white-label)');
           parts.label.textContent = parts.isBlack
             ? ''
@@ -277,26 +339,26 @@
       this.bodyEl = bodyEl;
       this.canvasEl = canvasEl;
       this.colors = {
-        border: 'rgba(255,255,255,0.09)',
-        muted: '#9ca3af',
-        fg: '#f5f5f4',
-        primary: '#5b9cf6',
-        success: '#34d399',
-        warning: '#f59e0b',
-        secondary: '#262a34',
+        border: '#3b3b36',
+        muted: '#b2b1a8',
+        fg: '#eeeeea',
+        primary: '#3b72ad',
+        success: '#228364',
+        warning: '#d48a29',
+        secondary: '#2a2a27',
       };
     }
 
     refreshThemeColors() {
       const style = getComputedStyle(document.documentElement);
       const read = (name, fallback) => style.getPropertyValue(name).trim() || fallback;
-      this.colors.border = read('--border', 'rgba(255,255,255,0.09)');
-      this.colors.muted = read('--muted-foreground', '#9ca3af');
-      this.colors.fg = read('--foreground', '#f5f5f4');
-      this.colors.primary = read('--primary', '#5b9cf6');
-      this.colors.success = read('--success', '#34d399');
-      this.colors.warning = read('--warning', '#f59e0b');
-      this.colors.secondary = read('--secondary', '#262a34');
+      this.colors.border = read('--border-subtle', '#3b3b36');
+      this.colors.muted = read('--text-secondary', '#b2b1a8');
+      this.colors.fg = read('--text-primary', '#eeeeea');
+      this.colors.primary = read('--accent-9', '#3b72ad');
+      this.colors.success = read('--success-9', '#228364');
+      this.colors.warning = read('--warning-9', '#d48a29');
+      this.colors.secondary = read('--neutral-4', '#2a2a27');
     }
 
     observeResize(callback) {

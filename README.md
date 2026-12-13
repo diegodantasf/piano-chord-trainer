@@ -11,7 +11,10 @@ Real-time polyphonic piano chord progression trainer built as a zero-dependency 
 - **Streamlined Chrome Mobile PWA:** Above-the-fold portrait and piano-stand landscape layouts, dark/light studio themes, zero external CDN/font dependencies, Screen Wake Lock, Mic Gain Boost (`0.5×–6.0×`), Raw Musical Audio toggle, and built-in Test Piano mode with multi-touch keyboard.
 
 ## Architecture
-Classic relative `<script defer>` modules (works over GitHub Pages subpaths, offline via `sw.js`, and directly via `file://`):
+Classic relative `<script defer>` modules and modular design-system stylesheets (works over GitHub Pages subpaths, offline via `sw.js`, and directly via `file://`):
+- `tokens.css` — 12-step warm architectural sand neutral, Prussian cobalt accent, studio jade success, warm ochre warning, Clavinova piano material tokens, 4px spacing, concentric radii, and typography tokens (dark & light themes).
+- `primitives.css` — 9 composable `ds-*` UI primitives (buttons, segmented control, form fields/inputs/selects, hardware switches, studio faders, status badges, hairline dividers, elevated sheets, precision meters).
+- `app.css` — Flat architectural screen composition, musician's chord-chart progression strip, hero stage, tactile keybed, and responsive piano-stand landscape layout.
 - `theory.js` — Music theory tables, chord parser, presets, and keyboard voicing helpers (`ChordTheory`).
 - `dsp.js` — Pure DSP pipeline stages (`MIC_FILTER_SPEC`, `computeSpectralPeaks`, `attenuateHarmonics`, `foldChromaAndBass`, `detectChordFromChroma`, onset synchrony, and `ChordStabilityGate`).
 - `audio-engine.js` — Web Audio context, 4th-order Butterworth mic bandpass chain, mic capture/diagnostics, piano synth, metronome, and Screen Wake Lock (`AudioEngine`).

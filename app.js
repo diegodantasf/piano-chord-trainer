@@ -31,6 +31,14 @@
     return `${val.toFixed(2).replace(/\.00$/, '.0').replace(/(\.\d)0$/, '$1')}×`;
   }
 
+  function updateSliderFill(input) {
+    const min = Number(input.min);
+    const max = Number(input.max);
+    const val = Number(input.value);
+    const pct = max > min ? ((val - min) / (max - min)) * 100 : 0;
+    input.style.setProperty('--range-pct', `${Math.max(0, Math.min(100, pct)).toFixed(1)}%`);
+  }
+
   function queryElements() {
     const ids = [
       'statusDot', 'statusBadgeText', 'presetSelect', 'quickSetupBtn', 'quickSetupText',
@@ -217,13 +225,17 @@
       this.el.playStyleSelect.value = p.playStyle;
       this.el.holdTimeRange.value = String(p.holdTimeMs);
       this.el.holdTimeReadout.textContent = `${p.holdTimeMs} ms`;
+      updateSliderFill(this.el.holdTimeRange);
       this.el.micGainRange.value = String(p.micGain);
       this.el.micGainReadout.textContent = formatMicGain(p.micGain);
+      updateSliderFill(this.el.micGainRange);
       const gatePct = p.gateRms * 100;
       this.el.gateRange.value = gatePct.toFixed(1);
       this.el.gateReadout.textContent = `${gatePct.toFixed(1)}%`;
+      updateSliderFill(this.el.gateRange);
       this.el.a4Range.value = String(p.a4Hz);
       this.el.a4Readout.textContent = `${p.a4Hz} Hz`;
+      updateSliderFill(this.el.a4Range);
       this.el.rawAudioChk.checked = p.rawAudio;
       this.el.strictnessSelect.value = p.strictness;
       this.el.enforceSlashChk.checked = p.enforceSlash;
@@ -318,13 +330,13 @@
 
       if (this.running) {
         this.el.toggleAudioText.textContent = 'Stop';
-        this.el.toggleAudioBtn.classList.remove('btn-cta');
-        this.el.toggleAudioBtn.classList.add('btn-listening');
+        this.el.toggleAudioBtn.classList.remove('ds-btn--primary');
+        this.el.toggleAudioBtn.classList.add('ds-btn--active');
         this.setStatus(isMic ? 'Listening (Mic)' : 'Listening (Synth)', 'listening');
       } else {
         this.el.toggleAudioText.textContent = isMic ? 'Listen' : 'Start';
-        this.el.toggleAudioBtn.classList.add('btn-cta');
-        this.el.toggleAudioBtn.classList.remove('btn-listening');
+        this.el.toggleAudioBtn.classList.add('ds-btn--primary');
+        this.el.toggleAudioBtn.classList.remove('ds-btn--active');
         if (this.el.micAlertBanner.classList.contains('hidden')) this.setStatus('Ready', '');
       }
     }
@@ -590,6 +602,7 @@
       this.metroOn = !this.metroOn;
       if (this.metroTimer) { clearInterval(this.metroTimer); this.metroTimer = null; }
       this.el.metroToggleBtn.classList.toggle('is-active', this.metroOn);
+      this.el.metroToggleBtn.setAttribute('aria-pressed', String(this.metroOn));
       if (this.metroOn) {
         this.metroBeat = 0;
         this.fireMetronomeBeat();
@@ -664,6 +677,7 @@
       el.holdTimeRange.addEventListener('input', () => {
         this.prefs.holdTimeMs = Number(el.holdTimeRange.value);
         el.holdTimeReadout.textContent = `${this.prefs.holdTimeMs} ms`;
+        updateSliderFill(el.holdTimeRange);
         this.savePreferences();
       });
 
@@ -672,6 +686,7 @@
         this.prefs.micGain = val;
         this.audio.setMicGain(val);
         el.micGainReadout.textContent = formatMicGain(val);
+        updateSliderFill(el.micGainRange);
         this.savePreferences();
       });
 
@@ -679,6 +694,7 @@
         const pct = Number(el.gateRange.value);
         this.prefs.gateRms = pct / 100;
         el.gateReadout.textContent = `${pct.toFixed(1)}%`;
+        updateSliderFill(el.gateRange);
         this.updateGateMarker();
         this.savePreferences();
       });
@@ -686,6 +702,7 @@
       el.a4Range.addEventListener('input', () => {
         this.prefs.a4Hz = Number(el.a4Range.value);
         el.a4Readout.textContent = `${this.prefs.a4Hz} Hz`;
+        updateSliderFill(el.a4Range);
         this.savePreferences();
       });
 

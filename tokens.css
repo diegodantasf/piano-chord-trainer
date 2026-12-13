@@ -1,0 +1,249 @@
+/* ==========================================================================
+   Piano Chords — Design System Tokens (Tier 1 Scales + Tier 2 Semantic)
+   Grounded in Radix Colors 12-step functional scales, Material 3 tonal depth,
+   and Apple HIG WCAG AA/AAA contrast, Dynamic Type (rem) & Increased Contrast.
+   Zero external fonts or CDN dependencies.
+   ========================================================================== */
+
+:root {
+  color-scheme: dark;
+
+  /* Tier 1: Warm Architectural Sand Neutral (1-2 surfaces, 3-5 fills, 6-8 borders, 9-10 icons/muted, 11-12 text) */
+  --neutral-1: #111110;
+  --neutral-2: #181816;
+  --neutral-3: #222220;
+  --neutral-4: #2a2a27;
+  --neutral-5: #32322e;
+  --neutral-6: #3b3b36;
+  --neutral-7: #4a4a44;
+  --neutral-8: #63625b;
+  --neutral-9: #706f67;
+  --neutral-10: #929188;
+  --neutral-11: #b2b1a8;
+  --neutral-12: #eeeeea;
+
+  /* Tier 1: Studio Prussian Cobalt Accent */
+  --accent-2: #131c26;
+  --accent-3: #182738;
+  --accent-4: #1e344c;
+  --accent-6: #2b4a6c;
+  --accent-7: #38608b;
+  --accent-8: #497cb2;
+  --accent-9: #3b72ad;
+  --accent-10: #4b83bf;
+  --accent-11: #8cbcf0;
+  --accent-12: #dcebfc;
+
+  /* Tier 1: Studio Jade Success */
+  --success-2: #101e19;
+  --success-3: #142c24;
+  --success-4: #193a2f;
+  --success-6: #245545;
+  --success-7: #2f6e59;
+  --success-9: #228364;
+  --success-11: #6ad3ae;
+  --success-12: #c9f3e3;
+
+  /* Tier 1: Warm Ochre Warning & Studio Crimson Error */
+  --warning-2: #21190f;
+  --warning-3: #2e2212;
+  --warning-6: #5e431e;
+  --warning-7: #7a5726;
+  --warning-9: #d48a29;
+  --warning-11: #f0b45c;
+  --warning-12: #fbe2ba;
+  --error-11: #f28b85;
+
+  /* Tier 2: Semantic Surfaces, Borders, Text & Controls */
+  --surface-canvas: var(--neutral-1);
+  --surface-subtle: var(--neutral-2);
+  --surface-control: var(--neutral-3);
+  --surface-control-hover: var(--neutral-4);
+  --surface-control-active: var(--neutral-5);
+  --surface-recessed: #0b0b0a;
+  --surface-segment-active: var(--neutral-5);
+  --surface-measure-active: var(--neutral-3);
+
+  --border-subtle: var(--neutral-6);
+  --border-control: var(--neutral-7);
+  --border-strong: var(--neutral-8);
+  --border-segment-active: var(--neutral-7);
+  --focus-ring: var(--accent-8);
+
+  --text-primary: var(--neutral-12);
+  --text-secondary: var(--neutral-11);
+  --text-tertiary: var(--neutral-10);
+  --dot-idle: var(--neutral-9);
+
+  --cta-bg: var(--neutral-12);
+  --cta-fg: var(--neutral-1);
+
+  --switch-track: var(--neutral-4);
+  --switch-thumb: #eeeeea;
+  --slider-thumb-bg: #eeeeea;
+  --slider-thumb-border: #111110;
+  --shadow-thumb: 0 1px 3px rgba(0, 0, 0, 0.42);
+  --shadow-segment: 0 1px 2px rgba(0, 0, 0, 0.28);
+  --shadow-sheet: 0 4px 16px rgba(0, 0, 0, 0.28);
+  --select-chevron-svg: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12' fill='none'%3E%3Cpath d='M3 4.5L6 7.5L9 4.5' stroke='%23b2b1a8' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+
+  /* Tier 2: Clavinova Tactile Piano Materials (Ivory, Ebony, Felt & Glazed Highlights) */
+  --piano-felt: #5c2020;
+  --piano-keybed-shadow: inset 0 2px 5px rgba(0, 0, 0, 0.36);
+  --piano-white-top: #ebe8df;
+  --piano-white-bot: #d8d4c9;
+  --piano-white-stroke: #2a2a27;
+  --piano-white-label: #4e4c45;
+  --piano-black-top: #2e2d2a;
+  --piano-black-bot: #151513;
+  --piano-black-stroke: #0a0a09;
+  --piano-black-rim: rgba(255, 255, 255, 0.10);
+  --piano-black-label: #d4d3cc;
+
+  --piano-target-w-top: #d6e6f6;
+  --piano-target-w-bot: #b9d3ee;
+  --piano-target-w-ink: #143456;
+  --piano-target-w-dot: #24578c;
+  --piano-matched-w-top: #cdeee1;
+  --piano-matched-w-bot: #a7e0ca;
+  --piano-matched-w-ink: #0b3627;
+  --piano-matched-w-dot: #17634a;
+  --piano-extra-w-top: #f8e3bf;
+  --piano-extra-w-bot: #efc98c;
+  --piano-extra-w-ink: #422304;
+
+  --piano-target-b-top: #497db3;
+  --piano-target-b-bot: #2d5a8a;
+  --piano-target-b-ink: #f7f9fc;
+  --piano-matched-b-top: #2a8a69;
+  --piano-matched-b-bot: #1b694e;
+  --piano-matched-b-ink: #f4fbf8;
+  --piano-extra-b-top: #bf7019;
+  --piano-extra-b-bot: #96530d;
+  --piano-extra-b-ink: #fffbf5;
+
+  /* Spacing Scale (Strict 4px grid) */
+  --space-0-5: 2px;
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 20px;
+  --space-6: 24px;
+
+  /* Concentric Radii (outer 8px - 2px pad = 6px inner) */
+  --radius-xs: 4px;
+  --radius-sm: 6px;
+  --radius-md: 8px;
+  --radius-lg: 12px;
+  --radius-full: 9999px;
+
+  /* Typography (System UI + Tabular Mono; rem scaling with 11px/0.6875rem floor; weight ceiling 600) */
+  --font-sans: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace;
+  --text-caption: 0.6875rem;
+  --text-xs: 0.75rem;
+  --text-sm: 0.8125rem;
+  --text-base: 0.9375rem;
+  --text-input: 1rem;
+  --text-hero-compact: 1.625rem;
+  --text-hero: clamp(2.125rem, 9.5vw, 2.75rem);
+  --weight-regular: 400;
+  --weight-medium: 500;
+  --weight-semibold: 600;
+
+  /* Motion */
+  --ease-out: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --dur-fast: 100ms;
+  --dur-base: 160ms;
+}
+
+html[data-theme="light"] {
+  color-scheme: light;
+
+  --neutral-1: #faf9f6;
+  --neutral-2: #f3f2ed;
+  --neutral-3: #eae8e1;
+  --neutral-4: #e1dfd6;
+  --neutral-5: #d8d5cb;
+  --neutral-6: #e2dfd7;
+  --neutral-7: #cecac0;
+  --neutral-8: #b5b1a5;
+  --neutral-9: #8a877d;
+  --neutral-10: #66635b;
+  --neutral-11: #525049;
+  --neutral-12: #1c1b18;
+
+  --accent-2: #f2f6fa;
+  --accent-3: #e4eef7;
+  --accent-4: #d4e4f3;
+  --accent-6: #b5cee7;
+  --accent-7: #91b6da;
+  --accent-8: #6695c5;
+  --accent-9: #2b5e94;
+  --accent-10: #234e7c;
+  --accent-11: #235284;
+  --accent-12: #132c47;
+
+  --success-2: #f1f8f5;
+  --success-3: #dff2ea;
+  --success-4: #cde9dd;
+  --success-6: #a8d6c3;
+  --success-7: #7ec0a6;
+  --success-9: #1f7a5c;
+  --success-11: #17634a;
+  --success-12: #0e3729;
+
+  --warning-2: #fbf6ee;
+  --warning-3: #f6ead6;
+  --warning-6: #e3c594;
+  --warning-7: #d0a462;
+  --warning-9: #b56312;
+  --warning-11: #8f4c0c;
+  --warning-12: #472506;
+  --error-11: #a62b25;
+
+  --surface-recessed: #e4e1d8;
+  --surface-segment-active: var(--neutral-1);
+  --surface-measure-active: var(--neutral-1);
+  --border-segment-active: var(--neutral-6);
+
+  --switch-track: var(--neutral-5);
+  --switch-thumb: #ffffff;
+  --slider-thumb-bg: #ffffff;
+  --slider-thumb-border: #b5b1a5;
+  --shadow-thumb: 0 1px 3px rgba(28, 27, 24, 0.22);
+  --shadow-segment: 0 1px 2px rgba(28, 27, 24, 0.08);
+  --shadow-sheet: 0 2px 10px rgba(28, 27, 24, 0.07);
+  --select-chevron-svg: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12' fill='none'%3E%3Cpath d='M3 4.5L6 7.5L9 4.5' stroke='%23525049' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+
+  --piano-felt: #6e2828;
+  --piano-keybed-shadow: inset 0 2px 4px rgba(28, 27, 24, 0.10);
+  --piano-white-top: #fcfbf7;
+  --piano-white-bot: #e8e5dc;
+  --piano-white-stroke: #d0cdc3;
+  --piano-white-label: #525049;
+  --piano-black-top: #33312e;
+  --piano-black-bot: #1a1917;
+  --piano-black-stroke: #111110;
+  --piano-black-rim: rgba(255, 255, 255, 0.14);
+  --piano-black-label: #e6e4dc;
+}
+
+@media (min-width: 640px) {
+  :root {
+    --text-input: 0.8125rem;
+  }
+}
+
+@media (prefers-contrast: more) {
+  :root,
+  html[data-theme="light"] {
+    --border-subtle: var(--neutral-7);
+    --border-control: var(--neutral-8);
+    --border-strong: var(--neutral-9);
+    --border-segment-active: var(--neutral-8);
+    --text-secondary: var(--neutral-12);
+    --text-tertiary: var(--neutral-11);
+  }
+}
