@@ -29,6 +29,7 @@ from server.autostart import (  # noqa: E402
     enable_autostart,
     is_autostart_enabled,
 )
+from server.hooks import load_tray_actions  # noqa: E402
 from server.tls import get_lan_ipv4_addresses  # noqa: E402
 
 
@@ -383,8 +384,17 @@ class PianoChordTrayApp:
             return f"Status: Error ({self.manager.last_error or 'check log'})"
         return "Status: Stopped"
 
+    def _wrap_tray_action(self, label: str, cb):
+        def _handler(icon: pystray.Icon, item: pystray.MenuItem) -> None:
+            try:
+                cb()
+            except Exception as exc:
+                self.logger.warning("Tray plugin action '%s' failed: %s", label, exc)
+
+        return _handler
+
     def _build_menu(self) -> pystray.Menu:
-        return pystray.Menu(
+        items = [
             pystray.MenuItem(lambda item: self._status_label(), None, enabled=False),
             pystray.MenuItem("Open Web UI", self._on_open_ui, default=True),
             pystray.MenuItem("Copy LAN URL", self._on_copy_lan_url),
@@ -402,13 +412,23 @@ class PianoChordTrayApp:
             pystray.MenuItem("Restart Server", self._on_restart_server),
             pystray.MenuItem("Open Server Log", self._on_open_log),
             pystray.Menu.SEPARATOR,
-            pystray.MenuItem(
-                "Start on Boot",
-                self._on_toggle_autostart,
-                checked=lambda item: is_autostart_enabled(),
-            ),
-            pystray.MenuItem("Quit", self._on_quit),
+        ]
+        plugin_actions = load_tray_actions(RUNTIME_DIR / "plugins")
+        if plugin_actions:
+            for label, callback in plugin_actions:
+                items.append(pystray.MenuItem(label, self._wrap_tray_action(label, callback)))
+            items.append(pystray.Menu.SEPARATOR)
+        items.extend(
+            [
+                pystray.MenuItem(
+                    "Start on Boot",
+                    self._on_toggle_autostart,
+                    checked=lambda item: is_autostart_enabled(),
+                ),
+                pystray.MenuItem("Quit", self._on_quit),
+            ]
         )
+        return pystray.Menu(*items)
 
     def _on_open_ui(self, icon: pystray.Icon, item: pystray.MenuItem) -> None:
         webbrowser.open(self.manager.local_url())

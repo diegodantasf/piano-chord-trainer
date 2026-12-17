@@ -42,16 +42,27 @@ class ServerConfig:
     window_seconds: float = field(
         default_factory=lambda: float(os.getenv("CHORD_SERVER_WINDOW_S", "1.5"))
     )
-    hop_ms: int = field(default_factory=lambda: int(os.getenv("CHORD_SERVER_HOP_MS", "150")))
+    hop_ms: int = field(default_factory=lambda: int(os.getenv("CHORD_SERVER_HOP_MS", "100")))
     note_threshold: float = field(
         default_factory=lambda: float(os.getenv("CHORD_SERVER_NOTE_THRESHOLD", "0.35"))
     )
-    tail_ms: float = field(default_factory=lambda: float(os.getenv("CHORD_SERVER_TAIL_MS", "250.0")))
+    tail_ms: float = field(default_factory=lambda: float(os.getenv("CHORD_SERVER_TAIL_MS", "80.0")))
     edge_skip_ms: float = field(
         default_factory=lambda: float(os.getenv("CHORD_SERVER_EDGE_SKIP_MS", "20.0"))
     )
     silence_rms_db: float = field(
         default_factory=lambda: float(os.getenv("CHORD_SERVER_SILENCE_DB", "-65.0"))
+    )
+    plugins_dir: Path = field(
+        default_factory=lambda: Path(
+            os.getenv(
+                "CHORD_SERVER_PLUGINS_DIR",
+                str(default_runtime_dir() / "plugins"),
+            )
+        )
+    )
+    enable_plugins: bool = field(
+        default_factory=lambda: _env_bool("CHORD_SERVER_ENABLE_PLUGINS", True)
     )
     api_token: Optional[str] = field(
         default_factory=lambda: os.getenv("CHORD_SERVER_TOKEN") or None

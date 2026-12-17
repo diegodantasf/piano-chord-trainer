@@ -67,7 +67,15 @@ Mobile Chrome blocks `navigator.mediaDevices.getUserMedia()` on non-HTTPS LAN IP
   - Raw PCM body (`application/octet-stream`, query params `format=int16|float32`, `sr=16000`), or
   - Multipart `file` upload (`wav`, `flac`, `ogg`, `mp3`).
 - `POST /analyze/file` — Upload a full piano recording (`file`) and receive merged `{start_s, end_s, chord, confidence, active_midis}` segments plus per-window frames (`window_s=1.5`, `hop_ms=500`).
-- `WS /ws/stream` — Real-time binary PCM streaming (`sr=16000`, `format=int16`, `window_s=1.5`, `hop_ms=150`, `smooth=true`). Supports JSON control messages `{"type": "ping"}`, `{"type": "reset"}`, and `{"type": "config", ...}`.
+- `WS /ws/stream` — Real-time binary PCM streaming (`sr=16000`, `format=int16`, `window_s=1.5`, `hop_ms=100`, `smooth=true`). Supports JSON control messages `{"type": "ping"}`, `{"type": "reset"}`, `{"type": "config", ...}`, and custom plugin message types.
+- `POST /hooks/{event_name}` — Generic lifecycle hook endpoint accepting optional audio (`file` upload or raw binary PCM with `format`/`sr`) plus JSON metadata (`X-Hook-Metadata` header or JSON body).
+
+## Runtime Plugins & Hooks
+
+Optional local extensions live outside the repository under `%LOCALAPPDATA%\piano-chord-server\plugins\*.py` (or `CHORD_SERVER_PLUGINS_DIR`). Each plugin module may expose:
+
+- `register(ctx)` — Receives `PluginContext(app, config, registry)` to register `ctx.on_event(event_name, handler)`, `ctx.on_ws_message(message_type, handler)`, `ctx.add_tray_action(label, callback)`, or mount custom FastAPI routes on `ctx.app`.
+- `get_tray_actions()` — Optional callable returning `[(label, callback), ...]` items added to the Windows system tray menu.
 
 ## LAN Security
 

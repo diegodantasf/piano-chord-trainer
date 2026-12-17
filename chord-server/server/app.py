@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import asyncio
 from contextlib import asynccontextmanager
+import inspect
 import json
 from pathlib import Path
 from typing import Any, Optional
@@ -20,9 +21,11 @@ from server.audio_utils import (
     compute_rms_db,
     decode_audio_file,
     decode_pcm_bytes,
+    normalize_for_piano_model,
     resample_if_needed,
 )
 from server.config import ServerConfig
+from server.hooks import HookRegistry, load_plugins
 from server.security import CORS_ALLOW_ORIGIN_REGEX, LANOnlyMiddleware
 from server.tls import get_lan_ipv4_addresses
 
@@ -93,6 +96,10 @@ def create_app(
     app.state.total_inferences = 0
     app.state.total_infer_ms = 0.0
     app.state.last_infer_ms = 0.0
+    hooks = HookRegistry()
+    app.state.hooks = hooks
+    if cfg.enable_plugins:
+        load_plugins(cfg.plugins_dir, app, cfg, hooks)
 
     # Middleware order: CORSMiddleware first, then LANOnlyMiddleware outermost
     app.add_middleware(
@@ -135,6 +142,7 @@ def create_app(
             "avg_infer_ms": avg_ms,
             "last_infer_ms": round(app.state.last_infer_ms, 2),
             "lan_ips": get_lan_ipv4_addresses(),
+            "loaded_plugins": list(app.state.hooks.plugin_names),
         }
 
     @app.post("/analyze/chunk")
@@ -177,8 +185,9 @@ def create_app(
             )
 
         eng: PianoModelEngine = app.state.engine
+        infer_audio = normalize_for_piano_model(audio)
         async with app.state.gpu_lock:
-            res = await asyncio.to_thread(eng.infer_window, audio, False)
+            res = await asyncio.to_thread(eng.infer_window, infer_audio, False)
         _record_infer(res.infer_ms)
 
         decoded = dec.decode(
@@ -286,6 +295,81 @@ def create_app(
             }
         )
 
+    @app.post("/hooks/{event_name}")
+    async def dispatch_hook_event(
+        event_name: str,
+        request: Request,
+        file: Optional[UploadFile] = File(default=None),
+        format: str = Query(default="int16"),
+        sr: int = Query(default=SAMPLE_RATE, ge=8000, le=192000),
+    ) -> JSONResponse:
+        handlers = app.state.hooks.event_handlers.get(event_name, [])
+        metadata: dict[str, Any] = {
+            k: v
+            for k, v in request.query_params.items()
+            if k not in ("format", "sr", "token")
+        }
+        raw_header = request.headers.get("X-Hook-Metadata")
+        if raw_header:
+            try:
+                parsed_header = json.loads(raw_header)
+                if isinstance(parsed_header, dict):
+                    metadata.update(parsed_header)
+            except json.JSONDecodeError:
+                return JSONResponse(
+                    status_code=400,
+                    content={"detail": "Invalid X-Hook-Metadata JSON"},
+                )
+
+        audio = np.zeros(0, dtype=np.float32)
+        if file is not None:
+            raw = await file.read()
+            if raw:
+                audio, _ = await asyncio.to_thread(decode_audio_file, raw, SAMPLE_RATE)
+        else:
+            raw = await request.body()
+            if raw:
+                content_type = request.headers.get("content-type", "").lower()
+                if "application/json" in content_type:
+                    try:
+                        parsed_body = json.loads(raw.decode("utf-8"))
+                        if isinstance(parsed_body, dict):
+                            metadata.update(parsed_body)
+                    except (UnicodeDecodeError, json.JSONDecodeError):
+                        return JSONResponse(
+                            status_code=400,
+                            content={"detail": "Invalid JSON body"},
+                        )
+                else:
+                    try:
+                        pcm = decode_pcm_bytes(raw, fmt=format)
+                    except ValueError as exc:
+                        return JSONResponse(status_code=400, content={"detail": str(exc)})
+                    audio = await asyncio.to_thread(resample_if_needed, pcm, sr, SAMPLE_RATE)
+
+        if not handlers:
+            return JSONResponse(
+                content={"event": event_name, "handled_by": 0, "results": []}
+            )
+
+        results: list[Any] = []
+        for handler in handlers:
+            if inspect.iscoroutinefunction(handler):
+                res = await handler(metadata, audio)
+            else:
+                res = await asyncio.to_thread(handler, metadata, audio)
+            if inspect.isawaitable(res):
+                res = await res
+            results.append(res)
+
+        return JSONResponse(
+            content={
+                "event": event_name,
+                "handled_by": len(handlers),
+                "results": results,
+            }
+        )
+
     @app.websocket("/ws/stream")
     async def ws_stream(
         websocket: WebSocket,
@@ -320,6 +404,7 @@ def create_app(
         eng: PianoModelEngine = app.state.engine
 
         infer_task: Optional[asyncio.Task[None]] = None
+        hook_tasks: set[asyncio.Task[None]] = set()
         send_lock = asyncio.Lock()
         stream_gen = 0
 
@@ -327,6 +412,22 @@ def create_app(
             async with send_lock:
                 try:
                     await websocket.send_json(payload)
+                except Exception:
+                    pass
+
+        async def _run_ws_hooks(
+            handlers: list[Any],
+            cmd: dict[str, Any],
+            audio_snapshot: np.ndarray,
+        ) -> None:
+            for handler in handlers:
+                try:
+                    if inspect.iscoroutinefunction(handler):
+                        res = await handler(cmd, audio_snapshot, _safe_send)
+                    else:
+                        res = await asyncio.to_thread(handler, cmd, audio_snapshot, _safe_send)
+                    if inspect.isawaitable(res):
+                        await res
                 except Exception:
                     pass
 
@@ -352,8 +453,9 @@ def create_app(
                 await _safe_send(payload)
                 return
 
+            infer_window = normalize_for_piano_model(window)
             async with app.state.gpu_lock:
-                res = await asyncio.to_thread(eng.infer_window, window, False)
+                res = await asyncio.to_thread(eng.infer_window, infer_window, False)
             _record_infer(res.infer_ms)
             if gen != stream_gen:
                 return
@@ -418,6 +520,13 @@ def create_app(
                                 1, int(round(int(cmd["hop_ms"]) * SAMPLE_RATE / 1000.0))
                             )
                         await _safe_send({"type": "config_ack", "config": state_params})
+                    elif ctype:
+                        ws_handlers = app.state.hooks.ws_handlers.get(str(ctype), [])
+                        if ws_handlers:
+                            snapshot = buf.get_window()
+                            task = asyncio.create_task(_run_ws_hooks(ws_handlers, cmd, snapshot))
+                            hook_tasks.add(task)
+                            task.add_done_callback(hook_tasks.discard)
                     continue
 
                 raw_bytes = msg.get("bytes")
@@ -453,5 +562,12 @@ def create_app(
                     await asyncio.wait_for(infer_task, timeout=2.0)
                 except Exception:
                     infer_task.cancel()
+            if hook_tasks:
+                for task in list(hook_tasks):
+                    if not task.done():
+                        try:
+                            await asyncio.wait_for(task, timeout=1.0)
+                        except Exception:
+                            task.cancel()
 
     return app

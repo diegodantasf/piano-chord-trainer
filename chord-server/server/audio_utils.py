@@ -23,6 +23,27 @@ def compute_rms_db(audio: np.ndarray) -> float:
     return float(20.0 * np.log10(max(rms, 1e-10)))
 
 
+def normalize_for_piano_model(
+    audio: np.ndarray,
+    target_peak: float = 0.50,
+    max_gain: float = 20.0,
+    min_peak: float = 1e-4,
+) -> np.ndarray:
+    """Scale active phone-mic audio toward ByteDance's MAESTRO level with bounded gain."""
+    arr = np.asarray(audio, dtype=np.float32)
+    if arr.size == 0:
+        return arr
+    peak = float(np.max(np.abs(arr)))
+    if peak < min_peak:
+        return arr
+    if peak < target_peak:
+        gain = min(max_gain, target_peak / peak)
+        return (arr * gain).astype(np.float32)
+    if peak > 0.85:
+        return (arr * (target_peak / peak)).astype(np.float32)
+    return arr
+
+
 def resample_if_needed(
     audio: np.ndarray,
     orig_sr: int,

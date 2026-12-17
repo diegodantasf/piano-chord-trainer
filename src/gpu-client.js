@@ -38,6 +38,7 @@
     const fallback = {
       healthUrl: 'https://192.168.18.5:8765/health',
       uiUrl: 'https://192.168.18.5:8765/',
+      hooksBaseUrl: 'https://192.168.18.5:8765/hooks',
     };
     if (!wsUrl || typeof wsUrl !== 'string') return fallback;
     try {
@@ -47,32 +48,72 @@
       return {
         healthUrl: `${origin}/health`,
         uiUrl: `${origin}/`,
+        hooksBaseUrl: `${origin}/hooks`,
       };
     } catch {
       return fallback;
     }
   }
 
+  function _buildHannLowPassTaps(inSr, outSr) {
+    const radius = 3; // 7-tap FIR (-3 .. +3)
+    const cutoffHz = Math.min(0.45 * outSr, 7200);
+    const fc = cutoffHz / inSr;
+    const taps = new Float64Array(radius * 2 + 1);
+    let sum = 0;
+    for (let k = -radius; k <= radius; k++) {
+      const ideal = k === 0 ? 2 * fc : Math.sin(2 * Math.PI * fc * k) / (Math.PI * k);
+      const hann = 0.5 * (1 + Math.cos((Math.PI * k) / (radius + 1)));
+      const w = ideal * hann;
+      taps[k + radius] = w;
+      sum += w;
+    }
+    if (sum !== 0) {
+      for (let i = 0; i < taps.length; i++) taps[i] /= sum;
+    }
+    return taps;
+  }
+
   function downsampleFloatToInt16(floatArr, inSr, outSr = 16000) {
     if (!floatArr || floatArr.length === 0) return new Int16Array(0);
+    const n = floatArr.length;
     if (!inSr || inSr === outSr) {
-      const out = new Int16Array(floatArr.length);
-      for (let i = 0; i < floatArr.length; i++) {
+      const out = new Int16Array(n);
+      for (let i = 0; i < n; i++) {
         const s = Math.max(-1, Math.min(1, floatArr[i]));
         out[i] = s < 0 ? Math.round(s * 32768) : Math.round(s * 32767);
       }
       return out;
     }
+
     const ratio = inSr / outSr;
-    const outLen = Math.floor(floatArr.length / ratio);
+    const outLen = Math.floor(n / ratio);
+    if (outLen <= 0) return new Int16Array(0);
     const out = new Int16Array(outLen);
+
+    let src = floatArr;
+    if (inSr > outSr) {
+      const taps = _buildHannLowPassTaps(inSr, outSr);
+      const radius = 3;
+      const filtered = new Float32Array(n);
+      for (let i = 0; i < n; i++) {
+        let acc = 0;
+        for (let k = -radius; k <= radius; k++) {
+          const idx = Math.max(0, Math.min(n - 1, i + k));
+          acc += floatArr[idx] * taps[k + radius];
+        }
+        filtered[i] = acc;
+      }
+      src = filtered;
+    }
+
     for (let i = 0; i < outLen; i++) {
-      const start = Math.floor(i * ratio);
-      const end = Math.min(floatArr.length, Math.floor((i + 1) * ratio));
-      let sum = 0;
-      for (let j = start; j < end; j++) sum += floatArr[j];
-      const avg = sum / Math.max(1, end - start);
-      const s = Math.max(-1, Math.min(1, avg));
+      const pos = i * ratio;
+      const idx0 = Math.floor(pos);
+      const idx1 = Math.min(n - 1, idx0 + 1);
+      const frac = pos - idx0;
+      const sample = src[idx0] * (1 - frac) + src[idx1] * frac;
+      const s = Math.max(-1, Math.min(1, sample));
       out[i] = s < 0 ? Math.round(s * 32768) : Math.round(s * 32767);
     }
     return out;
@@ -205,7 +246,8 @@
       const parsed = new URL((baseUrl || DEFAULT_GPU_WS_URL).trim());
       parsed.searchParams.set('sr', '16000');
       parsed.searchParams.set('format', 'int16');
-      parsed.searchParams.set('hop_ms', '150');
+      parsed.searchParams.set('hop_ms', '100');
+      parsed.searchParams.set('tail_ms', '80');
       parsed.searchParams.set('smooth', 'false');
       if (token) parsed.searchParams.set('token', token);
       else parsed.searchParams.delete('token');
@@ -346,6 +388,47 @@
       try {
         this.ws.send(JSON.stringify({ type: 'reset' }));
         return true;
+      } catch {
+        return false;
+      }
+    }
+
+    sendEvent(eventName, detail = {}) {
+      if (!eventName || !this.ws || this.ws.readyState !== WebSocket.OPEN) return false;
+      try {
+        this.ws.send(JSON.stringify({ ...(detail || {}), type: String(eventName) }));
+        return true;
+      } catch {
+        return false;
+      }
+    }
+
+    async postHookEvent(eventName, detail = {}, pcm16 = null, wsUrl = this.url, token = this.token) {
+      if (!eventName || typeof fetch !== 'function') return false;
+      const { hooksBaseUrl } = deriveHttpUrls(wsUrl);
+      const hasPcm = Boolean(pcm16 && pcm16.length > 0 && pcm16.buffer);
+      const url = hasPcm
+        ? `${hooksBaseUrl}/${encodeURIComponent(eventName)}?format=int16&sr=16000`
+        : `${hooksBaseUrl}/${encodeURIComponent(eventName)}`;
+      const headers = {
+        'X-Hook-Metadata': JSON.stringify(detail || {}),
+      };
+      if (token) headers.Authorization = `Bearer ${token}`;
+
+      let body;
+      if (hasPcm) {
+        headers['Content-Type'] = 'application/octet-stream';
+        body = pcm16.byteOffset === 0 && pcm16.byteLength === pcm16.buffer.byteLength
+          ? pcm16.buffer
+          : pcm16.slice().buffer;
+      } else {
+        headers['Content-Type'] = 'application/json';
+        body = JSON.stringify(detail || {});
+      }
+
+      try {
+        const resp = await fetch(url, { method: 'POST', headers, body });
+        return Boolean(resp && resp.ok);
       } catch {
         return false;
       }

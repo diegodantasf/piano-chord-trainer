@@ -21,6 +21,7 @@
       this.silentSink = null;
       this.micFilters = [];
       this.micGainNode = null;
+      this.pcmTapGain = null;
       this.micStream = null;
       this.micSource = null;
       this.synthBus = null;
@@ -35,6 +36,9 @@
       this._pcmTapIsWorklet = false;
       this._pcmPending = [];
       this._pcmTapGen = 0;
+      this._pcmRingBuffer = new Int16Array(24000);
+      this._pcmRingWriteIdx = 0;
+      this._pcmRingFilled = 0;
 
       this.activePadVoices = [];
       this.pendingPadTimers = [];
@@ -88,6 +92,11 @@
         this.micGainNode.connect(this.analyser);
       }
 
+      if (!this.pcmTapGain) {
+        this.pcmTapGain = this.ctx.createGain();
+        this.pcmTapGain.gain.value = this.micGain;
+      }
+
       // 6th/8th-order Butterworth bandpass filter chain on mic path ONLY (48–4500 Hz)
       if (this.micFilters.length === 0) {
         const stages = DSP.getMicFilterStages(this.ctx.sampleRate);
@@ -127,6 +136,13 @@
           this.micGainNode.gain.setTargetAtTime(value, this.ctx.currentTime, 0.015);
         } catch {
           this.micGainNode.gain.value = value;
+        }
+      }
+      if (this.pcmTapGain && this.ctx) {
+        try {
+          this.pcmTapGain.gain.setTargetAtTime(value, this.ctx.currentTime, 0.015);
+        } catch {
+          this.pcmTapGain.gain.value = value;
         }
       }
     }
@@ -185,6 +201,9 @@
       this.micStream = stream;
       this.micSource = ctx.createMediaStreamSource(stream);
       this.micSource.connect(this.micFilters[0]);
+      if (this.pcmTapGain) {
+        this.micSource.connect(this.pcmTapGain);
+      }
       if (this._pcmTapCb) {
         this._attachPcmTapNode();
       }
@@ -200,6 +219,7 @@
 
     disconnectMic() {
       this._detachPcmTapNode();
+      this._resetPcmRingBuffer();
       if (this.micSource) {
         try { this.micSource.disconnect(); } catch {}
         this.micSource = null;
@@ -227,8 +247,44 @@
       this._detachPcmTapNode();
     }
 
+    _resetPcmRingBuffer() {
+      this._pcmRingBuffer.fill(0);
+      this._pcmRingWriteIdx = 0;
+      this._pcmRingFilled = 0;
+    }
+
+    _pushPcmRing(pcm16) {
+      const cap = this._pcmRingBuffer.length;
+      for (let i = 0; i < pcm16.length; i++) {
+        this._pcmRingBuffer[this._pcmRingWriteIdx] = pcm16[i];
+        this._pcmRingWriteIdx = (this._pcmRingWriteIdx + 1) % cap;
+        if (this._pcmRingFilled < cap) this._pcmRingFilled++;
+      }
+    }
+
+    getRecentPcm16(durationSec = 1.5) {
+      const cap = this._pcmRingBuffer.length;
+      const wanted = Math.max(0, Math.min(this._pcmRingFilled, Math.round(durationSec * 16000)));
+      if (wanted === 0) return new Int16Array(0);
+      const out = new Int16Array(wanted);
+      const start = (this._pcmRingWriteIdx - wanted + cap) % cap;
+      if (start + wanted <= cap) {
+        out.set(this._pcmRingBuffer.subarray(start, start + wanted), 0);
+      } else {
+        const firstLen = cap - start;
+        out.set(this._pcmRingBuffer.subarray(start, cap), 0);
+        out.set(this._pcmRingBuffer.subarray(0, wanted - firstLen), firstLen);
+      }
+      return out;
+    }
+
     _detachPcmTapNode() {
       this._pcmTapGen++;
+      if (this.pcmTapGain) {
+        try {
+          this.pcmTapGain.disconnect();
+        } catch {}
+      }
       if (this._pcmTapNode) {
         try {
           if (this._pcmTapIsWorklet && this._pcmTapNode.port) {
@@ -248,13 +304,15 @@
       if (!this._pcmTapCb || !this.micSource || !this.ctx || !this.silentSink) return;
       const gen = this._pcmTapGen;
       const ctx = this.ctx;
-      const chunkSamples = 1600; // 100 ms @ 16 kHz
+      const chunkSamples = 800; // 50 ms @ 16 kHz
+      const tapSource = this.pcmTapGain || this.micSource;
 
       const handleBlock = (floatBlock) => {
         if (gen !== this._pcmTapGen || !this._pcmTapCb) return;
         const pcm16 = GpuChordClient
           ? GpuChordClient.downsampleFloatToInt16(floatBlock, ctx.sampleRate, 16000)
           : new Int16Array(0);
+        this._pushPcmRing(pcm16);
         for (let i = 0; i < pcm16.length; i++) this._pcmPending.push(pcm16[i]);
         while (this._pcmPending.length >= chunkSamples) {
           const out = new Int16Array(this._pcmPending.splice(0, chunkSamples));
@@ -286,7 +344,7 @@
           if (gen !== this._pcmTapGen || !this.micSource || this.ctx !== ctx) return;
           const node = new AudioWorkletNode(ctx, 'piano-pcm-tap');
           node.port.onmessage = (e) => handleBlock(e.data);
-          this.micSource.connect(node);
+          tapSource.connect(node);
           node.connect(this.silentSink);
           this._pcmTapNode = node;
           this._pcmTapIsWorklet = true;
@@ -300,7 +358,7 @@
       if (typeof ctx.createScriptProcessor === 'function') {
         const sp = ctx.createScriptProcessor(2048, 1, 1);
         sp.onaudioprocess = (e) => handleBlock(e.inputBuffer.getChannelData(0));
-        this.micSource.connect(sp);
+        tapSource.connect(sp);
         sp.connect(this.silentSink);
         this._pcmTapNode = sp;
         this._pcmTapIsWorklet = false;

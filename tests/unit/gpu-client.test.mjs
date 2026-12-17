@@ -20,14 +20,16 @@ const {
 } = GpuChordClient;
 
 describe('GpuChordClient helpers', () => {
-  it('derives HTTP health and UI URLs from WS/WSS URLs', () => {
+  it('derives HTTP health, UI, and hooks URLs from WS/WSS URLs', () => {
     assert.deepEqual(deriveHttpUrls('wss://192.168.18.5:8765/ws/stream'), {
       healthUrl: 'https://192.168.18.5:8765/health',
       uiUrl: 'https://192.168.18.5:8765/',
+      hooksBaseUrl: 'https://192.168.18.5:8765/hooks',
     });
     assert.deepEqual(deriveHttpUrls('ws://127.0.0.1:8765/ws/stream?sr=16000'), {
       healthUrl: 'http://127.0.0.1:8765/health',
       uiUrl: 'http://127.0.0.1:8765/',
+      hooksBaseUrl: 'http://127.0.0.1:8765/hooks',
     });
   });
 
@@ -46,13 +48,53 @@ describe('GpuChordClient helpers', () => {
     );
   });
 
-  it('downsamples 48 kHz Float32 audio to 16 kHz Int16 PCM', () => {
+  it('downsamples 48 kHz Float32 audio to 16 kHz Int16 PCM with anti-aliasing', () => {
     const input = new Float32Array(4800); // 100 ms @ 48 kHz
     input.fill(0.5);
     const out = downsampleFloatToInt16(input, 48000, 16000);
     assert.equal(out.length, 1600);
     assert.ok(out[0] > 16000 && out[0] <= 16400);
     assert.ok(out[1599] > 16000 && out[1599] <= 16400);
+
+    // 14 kHz tone at 48 kHz would alias to 2 kHz without low-pass filtering;
+    // verify the 7-tap Hann FIR attenuates 14 kHz strongly relative to 1 kHz.
+    const tone1k = new Float32Array(4800);
+    const tone14k = new Float32Array(4800);
+    for (let i = 0; i < 4800; i++) {
+      tone1k[i] = 0.8 * Math.sin((2 * Math.PI * 1000 * i) / 48000);
+      tone14k[i] = 0.8 * Math.sin((2 * Math.PI * 14000 * i) / 48000);
+    }
+    const out1k = downsampleFloatToInt16(tone1k, 48000, 16000);
+    const out14k = downsampleFloatToInt16(tone14k, 48000, 16000);
+    const peak = (arr) => {
+      let m = 0;
+      for (let i = 10; i < arr.length - 10; i++) m = Math.max(m, Math.abs(arr[i]));
+      return m;
+    };
+    assert.ok(peak(out1k) > 22000, `Expected strong 1 kHz passband peak, got ${peak(out1k)}`);
+    assert.ok(peak(out14k) < peak(out1k) * 0.25, `Expected 14 kHz attenuated, got ${peak(out14k)} vs ${peak(out1k)}`);
+  });
+
+  it('builds tuned WS URL params and sends generic lifecycle events', () => {
+    const client = new GpuChordClient();
+    const built = new URL(client._buildWsUrl('wss://192.168.18.5:8765/ws/stream', 'tok'));
+    assert.equal(built.searchParams.get('sr'), '16000');
+    assert.equal(built.searchParams.get('format'), 'int16');
+    assert.equal(built.searchParams.get('hop_ms'), '100');
+    assert.equal(built.searchParams.get('tail_ms'), '80');
+    assert.equal(built.searchParams.get('smooth'), 'false');
+    assert.equal(built.searchParams.get('token'), 'tok');
+
+    const sent = [];
+    const origWs = globalThis.WebSocket;
+    globalThis.WebSocket = { OPEN: 1 };
+    try {
+      client.ws = { readyState: 1, send: (msg) => sent.push(JSON.parse(msg)) };
+      assert.equal(client.sendEvent('chord_confirmed', { target_chord: 'Cmaj7' }), true);
+      assert.deepEqual(sent[0], { target_chord: 'Cmaj7', type: 'chord_confirmed' });
+    } finally {
+      globalThis.WebSocket = origWs;
+    }
   });
 
   it('adapts Cmaj7, G/B, Fmaj9->Fmaj7, N, and single-note messages for PracticeSession', () => {

@@ -131,7 +131,7 @@ class ChordDecoder:
         note_threshold: float = 0.35,
         onset_threshold: float = 0.25,
         pedal_threshold: float = 0.45,
-        tail_ms: float = 250.0,
+        tail_ms: float = 80.0,
         edge_skip_ms: float = 20.0,
         fps: int = FRAMES_PER_SECOND,
     ) -> None:
@@ -202,19 +202,33 @@ class ChordDecoder:
             p_slice = result.pedal_probs[start_frame:end_frame]
             pedal_active = bool(p_slice.size > 0 and float(p_slice.mean()) >= self.pedal_threshold)
 
-        # Onset spread across active notes (search entire window up to end_frame for attack times)
+        # Onset spread across active notes: scan backward from end_frame for each note's
+        # most recent local onset peak in the last 600 ms so earlier chords sharing notes
+        # cannot cause false 900ms spreads.
         onset_spread_ms = 0.0
         if len(active_indices) >= 2:
             onset_times_ms: list[float] = []
-            onset_window = result.onset_probs[:end_frame]
-            for idx in active_indices:
-                col = onset_window[:, idx]
-                if col.size > 0:
-                    peak_idx = int(np.argmax(col))
-                    if col[peak_idx] >= self.onset_threshold:
-                        onset_times_ms.append(peak_idx * 1000.0 / self.fps)
+            lookback_frames = max(1, int(round(600.0 * self.fps / 1000.0)))
+            onset_start = max(0, end_frame - lookback_frames)
+            onset_window = result.onset_probs[onset_start:end_frame]
+            w_len = onset_window.shape[0]
+            if w_len > 0:
+                for idx in active_indices:
+                    col = onset_window[:, idx]
+                    for t in range(w_len - 1, -1, -1):
+                        val = float(col[t])
+                        if val < self.onset_threshold:
+                            continue
+                        left_ok = t == 0 or val >= float(col[t - 1])
+                        right_ok = t == w_len - 1 or val >= float(col[t + 1])
+                        if left_ok and right_ok:
+                            onset_times_ms.append((onset_start + t) * 1000.0 / self.fps)
+                            break
             if len(onset_times_ms) >= 2:
-                onset_spread_ms = round(max(onset_times_ms) - min(onset_times_ms), 1)
+                latest_ms = max(onset_times_ms)
+                cluster = [t for t in onset_times_ms if (latest_ms - t) <= 450.0]
+                if len(cluster) >= 2:
+                    onset_spread_ms = round(max(cluster) - min(cluster), 1)
 
         active_midis = [n.midi for n in active_notes]
         active_pcs = {n.pitch_class for n in active_notes}

@@ -46,6 +46,7 @@ def client(shared_engine: PianoModelEngine) -> TestClient:
     cfg = ServerConfig(
         include_pedal=False,
         https=False,
+        enable_plugins=False,
         allow_testclient=True,
     )
     app = create_app(cfg, engine=shared_engine)
@@ -388,3 +389,127 @@ def test_accuracy_non_regression(shared_engine: PianoModelEngine) -> None:
     decoder = ChordDecoder()
     res = run_accuracy_suite(shared_engine, decoder, degraded=False)
     assert res["passed"] >= 35, f"Regression detected: {res['passed']}/36, failures={res['failures']}"
+
+
+# ---------------------------------------------------------------------------
+# 9. Regression fixes for phone streaming: Bug #1 onset spread & Bug #2 gain
+# ---------------------------------------------------------------------------
+def test_am_to_f_shared_note_onset_spread_and_real_arpeggio(shared_engine: PianoModelEngine) -> None:
+    decoder = ChordDecoder()
+    # Bug #1: Am (0.9s) followed immediately by F block chord (0.6s) shares A & C
+    am = synthesize_chord_clip([45, 57, 60, 64], duration_s=0.9)
+    f_block = synthesize_chord_clip([41, 53, 57, 60], duration_s=0.6)
+    seq = np.concatenate([am, f_block])
+    res = shared_engine.infer_window(seq, False)
+    dec = decoder.decode(res)
+    assert dec.chord == "F", f"Expected F after Am->F transition, got {dec.chord}"
+    assert dec.onset_spread_ms <= 60.0, (
+        f"Shared notes should not inflate F block chord onset_spread_ms: got {dec.onset_spread_ms}"
+    )
+
+    # True arpeggio inside the recent 600ms lookback (110ms per note staggered = ~330ms spread)
+    arp = np.zeros(int(1.5 * SAMPLE_RATE), dtype=np.float32)
+    for idx, midi in enumerate([48, 60, 64, 67]):
+        start_s = 0.90 + idx * 0.11
+        tone = synthesize_chord_clip([midi], duration_s=1.5 - start_s)
+        start = int(start_s * SAMPLE_RATE)
+        arp[start : start + tone.size] += tone
+    peak = float(np.max(np.abs(arp)))
+    if peak > 0:
+        arp = (arp * (0.5 / peak)).astype(np.float32)
+    res_arp = shared_engine.infer_window(arp, False)
+    dec_arp = decoder.decode(res_arp, tail_ms=80.0)
+    assert dec_arp.onset_spread_ms > 165.0, (
+        f"Expected staggered arpeggio onset_spread_ms > 165ms, got {dec_arp.onset_spread_ms}"
+    )
+
+
+def test_quiet_phone_mic_recovery_and_noise_rejection(client: TestClient) -> None:
+    # Bug #2: -44 dBFS quiet phone recording of Cmaj7 must still decode accurately
+    cmaj7 = synthesize_chord_clip([48, 60, 64, 67, 71], duration_s=1.5)
+    cmaj7_quiet = (cmaj7 / max(1e-6, float(np.max(np.abs(cmaj7))))) * 0.035
+    resp = client.post(
+        "/analyze/chunk?format=int16&sr=16000",
+        content=_float_to_int16_bytes(cmaj7_quiet),
+        headers={"Content-Type": "application/octet-stream"},
+    )
+    assert resp.status_code == 200
+    d = resp.json()
+    assert d["chord"] == "Cmaj7", f"Expected quiet Cmaj7 recovery, got {d}"
+    assert d["confidence"] >= 0.65, f"Expected boosted confidence >= 0.65, got {d['confidence']}"
+
+    # Ambient room white noise at ~-40 dBFS must NOT hallucinate a chord after normalization
+    rng = np.random.default_rng(42)
+    noise = (rng.normal(0.0, 0.01, size=int(1.5 * SAMPLE_RATE))).astype(np.float32)
+    resp_noise = client.post(
+        "/analyze/chunk?format=int16&sr=16000",
+        content=_float_to_int16_bytes(noise),
+        headers={"Content-Type": "application/octet-stream"},
+    )
+    assert resp_noise.status_code == 200
+    assert resp_noise.json()["chord"] == "N"
+
+
+# ---------------------------------------------------------------------------
+# 10. Generic runtime plugin loader & HTTP/WS hook dispatch
+# ---------------------------------------------------------------------------
+def test_generic_plugin_hooks(shared_engine: PianoModelEngine) -> None:
+    with tempfile.TemporaryDirectory() as tmpdir:
+        plugin_path = Path(tmpdir) / "sample_hook.py"
+        plugin_path.write_text(
+            "\n".join(
+                [
+                    "received_http = []",
+                    "received_ws = []",
+                    "",
+                    "def register(ctx):",
+                    "    def on_http(meta, audio):",
+                    "        received_http.append((dict(meta), int(audio.size)))",
+                    "        return {'ok': True, 'samples': int(audio.size)}",
+                    "    async def on_ws(cmd, audio, send_json):",
+                    "        received_ws.append((dict(cmd), int(audio.size)))",
+                    "        await send_json({'type': 'hook_ack', 'echo': cmd.get('tag')})",
+                    "    ctx.on_event('chord_confirmed', on_http)",
+                    "    ctx.on_ws_message('chord_confirmed', on_ws)",
+                    "    @ctx.app.get('/plugin-ping')",
+                    "    async def plugin_ping():",
+                    "        return {'http_count': len(received_http), 'ws_count': len(received_ws)}",
+                ]
+            ),
+            encoding="utf-8",
+        )
+
+        cfg = ServerConfig(
+            include_pedal=False,
+            https=False,
+            plugins_dir=Path(tmpdir),
+            enable_plugins=True,
+            allow_testclient=True,
+        )
+        app = create_app(cfg, engine=shared_engine)
+        with TestClient(app) as c:
+            h = c.get("/health").json()
+            assert "sample_hook" in h["loaded_plugins"]
+
+            clip = synthesize_chord_clip([48, 60, 64, 67], duration_s=0.5)
+            resp = c.post(
+                "/hooks/chord_confirmed?format=int16&sr=16000",
+                content=_float_to_int16_bytes(clip),
+                headers={
+                    "Content-Type": "application/octet-stream",
+                    "X-Hook-Metadata": json.dumps({"target_chord": "C"}),
+                },
+            )
+            assert resp.status_code == 200
+            body = resp.json()
+            assert body["handled_by"] == 1
+            assert body["results"][0]["samples"] == clip.size
+
+            with c.websocket_connect("/ws/stream?sr=16000&format=int16") as ws:
+                ws.send_bytes(_float_to_int16_bytes(clip[:1600]))
+                ws.send_text(json.dumps({"type": "chord_confirmed", "tag": "ws-test"}))
+                ack = ws.receive_json()
+                assert ack == {"type": "hook_ack", "echo": "ws-test"}
+
+            ping = c.get("/plugin-ping").json()
+            assert ping == {"http_count": 1, "ws_count": 1}

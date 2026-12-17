@@ -408,8 +408,8 @@
       }
     }
 
-    shouldConnectGpuServer() {
-      if (this.mode !== 'mic' || this.prefs.detectionEngine !== 'gpu') return false;
+    shouldCaptureMicPcm() {
+      if (this.mode !== 'mic') return false;
       if (window.location.protocol === 'file:') return false;
       if (navigator.webdriver) {
         const { uiUrl } = GpuChordClient.deriveHttpUrls(this.prefs.gpuServerUrl);
@@ -418,17 +418,27 @@
       return true;
     }
 
+    shouldConnectGpuServer() {
+      if (this.prefs.detectionEngine !== 'gpu') return false;
+      return this.shouldCaptureMicPcm();
+    }
+
     startGpuStreamIfEnabled() {
-      if (!this.shouldConnectGpuServer()) {
+      if (this.shouldCaptureMicPcm()) {
+        this.audio.enablePcmTap((chunk16k) => {
+          if (!this.running || this.mode !== 'mic') return;
+          if (this.prefs.detectionEngine !== 'gpu') return;
+          if (performance.now() < this.micMuteUntilMs) return;
+          this.gpuClient.sendPcmInt16(chunk16k);
+        });
+      } else {
         this.audio.disablePcmTap();
+      }
+
+      if (!this.shouldConnectGpuServer()) {
         this.gpuClient.disconnect();
         return;
       }
-      this.audio.enablePcmTap((chunk16k) => {
-        if (!this.running || this.mode !== 'mic') return;
-        if (performance.now() < this.micMuteUntilMs) return;
-        this.gpuClient.sendPcmInt16(chunk16k);
-      });
       this.gpuClient.connect(this.prefs.gpuServerUrl, this.prefs.gpuToken);
     }
 
@@ -646,14 +656,56 @@
           };
         }
 
+        const completedTarget = this.session.currentTarget;
         const snap = this.session.processFrame(frameInput, this.prefs);
 
-        if (snap.advanceEvent) this.handleAdvanceEvent(snap.advanceEvent);
+        if (snap.advanceEvent) {
+          this.handleAdvanceEvent(snap.advanceEvent);
+          if (completedTarget && this.mode === 'mic') {
+            this.emitChordConfirmedHook(completedTarget, snap);
+          }
+        }
         this.renderLiveViews(snap);
         this.rafId = requestAnimationFrame(tick);
       };
 
       this.rafId = requestAnimationFrame(tick);
+    }
+
+    emitChordConfirmedHook(completedTarget, snap) {
+      const detail = {
+        target_chord: completedTarget.displayName,
+        detected_chord: snap.confirmed ? snap.confirmed.displayName : completedTarget.displayName,
+        confidence: snap.detection && typeof snap.detection.confidence === 'number'
+          ? snap.detection.confidence
+          : 0,
+        detection_engine: this.prefs.detectionEngine,
+        play_style: this.prefs.playStyle,
+        piano_profile: this.prefs.pianoProfile,
+      };
+      try {
+        window.dispatchEvent(new CustomEvent('chord-trainer:chord-confirmed', { detail }));
+      } catch {}
+      try {
+        if (window.ChordTrainerHooks && typeof window.ChordTrainerHooks.onChordConfirmed === 'function') {
+          window.ChordTrainerHooks.onChordConfirmed(detail);
+        }
+      } catch {}
+
+      if (this.gpuClient.state === 'connected') {
+        this.gpuClient.sendEvent('chord_confirmed', detail);
+      } else if (this.shouldCaptureMicPcm()) {
+        const pcm16 = this.audio.getRecentPcm16(1.5);
+        if (pcm16 && pcm16.length > 0) {
+          this.gpuClient.postHookEvent(
+            'chord_confirmed',
+            detail,
+            pcm16,
+            this.prefs.gpuServerUrl,
+            this.prefs.gpuToken
+          );
+        }
+      }
     }
 
     handleAdvanceEvent(event) {
