@@ -101,12 +101,12 @@ class TestSubpathPwa(E2ETestCase):
             "index.html must use classic <script defer> instead of type='module' so file:// works without CORS errors"
         )
 
-        # Verify sw.js cache version is piano-chord-trainer-v9
+        # Verify sw.js cache version is piano-chord-trainer-v10
         cache_match = re.search(r"CACHE_NAME\s*=\s*['\"]([^'\"]+)['\"]", sw_js)
         assert cache_match, "sw.js missing CACHE_NAME constant"
         cache_name = cache_match.group(1)
-        assert cache_name == "piano-chord-trainer-v9", (
-            f"sw.js CACHE_NAME must be 'piano-chord-trainer-v9', got '{cache_name}'"
+        assert cache_name == "piano-chord-trainer-v10", (
+            f"sw.js CACHE_NAME must be 'piano-chord-trainer-v10', got '{cache_name}'"
         )
 
         # Verify sw.js CORE_ASSETS precaches ALL 15 reorganized relative paths (including ./src/dsp-frontend.js)

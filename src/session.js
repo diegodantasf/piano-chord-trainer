@@ -149,6 +149,8 @@
         dtMs,
         activeGate,
         micPreviewMuted = false,
+        confirmMsOverride = null,
+        isGpuConfident = false,
       } = frame;
       const {
         pianoProfile = 'default',
@@ -163,7 +165,9 @@
       // Schmitt-trigger RMS hysteresis: require full activeGate to enter or confirm a chord,
       // and allow a gentle -5 dB sustain floor (0.55x) only while a chord is already confirmed
       // live so fast-decaying octave 7-8 piano tails smoothly complete holdTimeMs.
-      const effectiveGate = this.gate.confirmed ? activeGate * 0.55 : activeGate;
+      // When neural GPU model is confident, allow a softer 0.30x floor so quiet sustains complete.
+      let effectiveGate = this.gate.confirmed ? activeGate * 0.55 : activeGate;
+      if (isGpuConfident) effectiveGate = Math.min(effectiveGate, activeGate * 0.30);
       const hasLiveAudio = !micPreviewMuted && rms >= effectiveGate;
 
       let chromaRes = null;
@@ -219,6 +223,7 @@
         hasLiveAudio,
         dtMs,
         holdTimeMs,
+        confirmMsOverride,
       });
 
       this.blockSyncState = 'ok';

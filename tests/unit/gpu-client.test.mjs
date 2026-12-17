@@ -80,8 +80,10 @@ describe('GpuChordClient helpers', () => {
     const built = new URL(client._buildWsUrl('wss://192.168.18.5:8765/ws/stream', 'tok'));
     assert.equal(built.searchParams.get('sr'), '16000');
     assert.equal(built.searchParams.get('format'), 'int16');
-    assert.equal(built.searchParams.get('hop_ms'), '100');
-    assert.equal(built.searchParams.get('tail_ms'), '80');
+    assert.equal(built.searchParams.get('window_s'), '1.2');
+    assert.equal(built.searchParams.get('hop_ms'), '80');
+    assert.equal(built.searchParams.get('tail_ms'), '100');
+    assert.equal(built.searchParams.get('edge_skip_ms'), '20');
     assert.equal(built.searchParams.get('smooth'), 'false');
     assert.equal(built.searchParams.get('token'), 'tok');
 
@@ -391,5 +393,107 @@ describe('PracticeSession driven by adapted GPU frames', () => {
       if (sOk.completed) break;
     }
     assert.equal(sOk.completed, true);
+  });
+
+  it('fuses GPU predictions with 48 kHz high-register FFT rescue and corroboration', () => {
+    const { fuseGpuAndLocalFrame } = GpuChordClient;
+    const cChord = CATALOG.find(c => c.key === '0:');
+    const gChord = CATALOG.find(c => c.key === '7:');
+    assert.ok(cChord && gChord);
+
+    const makeDet = (chord, conf) => ({
+      best: chord ? { chord, score: 0.85 } : null,
+      second: null,
+      confidence: conf,
+      isSingleNote: false,
+      isNoise: false,
+    });
+
+    // 1) Confident GPU (>= 0.50) always wins over FFT
+    const gpuStrong = {
+      chromaRes: { lowestBassMidi: 48 },
+      detection: makeDet(gChord, 0.85),
+      gpuOnsetSpreadMs: 12,
+    };
+    const r1 = fuseGpuAndLocalFrame(gpuStrong, { lowestBassMidi: 72 }, makeDet(cChord, 0.90));
+    assert.equal(r1.source, 'gpu');
+    assert.equal(r1.detection.best.chord.key, '7:');
+    assert.equal(r1.confirmMsOverride, 100);
+    assert.equal(r1.isGpuConfident, true);
+
+    // 2) Weak/empty GPU + high-register FFT (MIDI >= 72, conf >= 0.52) -> fft_high_rescue
+    const gpuEmpty = {
+      chromaRes: { lowestBassMidi: -1 },
+      detection: makeDet(null, 0),
+      gpuOnsetSpreadMs: null,
+    };
+    const r2 = fuseGpuAndLocalFrame(gpuEmpty, { lowestBassMidi: 72 }, makeDet(cChord, 0.78));
+    assert.equal(r2.source, 'fft_high_rescue');
+    assert.equal(r2.detection.best.chord.key, '0:');
+    assert.equal(r2.gpuOnsetSpreadMs, null);
+    assert.equal(r2.confirmMsOverride, null);
+    assert.equal(r2.isGpuConfident, false);
+
+    // 3) Weak/empty GPU + low-register FFT (MIDI 48 < 72) does NOT override GPU
+    const r3 = fuseGpuAndLocalFrame(gpuEmpty, { lowestBassMidi: 48 }, makeDet(cChord, 0.90));
+    assert.equal(r3.source, 'gpu');
+    assert.equal(r3.detection.best, null);
+    assert.equal(r3.isGpuConfident, false);
+
+    // 4a) Partial GPU (conf 0.34, G) + matching FFT (conf 0.80, G) -> gpu_fft_corroborated
+    const gpuWeakG = {
+      chromaRes: { lowestBassMidi: 55 },
+      detection: makeDet(gChord, 0.34),
+      gpuOnsetSpreadMs: 18,
+    };
+    const r4a = fuseGpuAndLocalFrame(gpuWeakG, { lowestBassMidi: 55 }, makeDet(gChord, 0.80));
+    assert.equal(r4a.source, 'gpu_fft_corroborated');
+    assert.equal(r4a.detection.best.chord.key, '7:');
+    assert.equal(r4a.confirmMsOverride, 120);
+    assert.equal(r4a.isGpuConfident, true);
+
+    // 4b) Partial GPU (G) + mismatched FFT (C, low octave) -> does NOT corroborate
+    const r4b = fuseGpuAndLocalFrame(gpuWeakG, { lowestBassMidi: 48 }, makeDet(cChord, 0.80));
+    assert.equal(r4b.source, 'gpu');
+    assert.equal(r4b.detection.best.chord.key, '7:');
+    assert.equal(r4b.isGpuConfident, false);
+  });
+
+  it('honors GPU confirmMsOverride (100 ms) and 0.30x soft RMS gate sustain in PracticeSession', () => {
+    const settings = { playStyle: 'block', holdTimeMs: 300, strictness: 'exact', enforceSlash: true };
+    const session = new PracticeSession();
+    session.loadSequence(parseSequenceString('C').chords, true, 0);
+
+    const adapted = adaptGpuMessageToSessionFrame({
+      chord: 'C',
+      raw_chord: 'C',
+      root_pc: 0,
+      quality: '',
+      bass_pc: 0,
+      bass_midi: 60,
+      active_midis: [60, 64, 67],
+      confidence: 0.90,
+      onset_spread_ms: 10,
+      rms_db: -38,
+    }, 0.005, CATALOG);
+
+    // Feed frames at rms = 0.005 vs activeGate = 0.014 (~0.36x activeGate, below 0.55x FFT sustain floor)
+    // Confirm happens at 100ms instead of 220ms when confirmMsOverride=100 & isGpuConfident=true.
+    let snapAt100 = null;
+    for (let i = 0; i < 4; i++) {
+      snapAt100 = session.processFrame({
+        freqBuf: null,
+        ...adapted,
+        rms: 0.005,
+        sampleRate: 48000,
+        fftSize: 16384,
+        nowMs: (i + 1) * 25,
+        dtMs: 25,
+        activeGate: 0.014,
+        confirmMsOverride: 100,
+        isGpuConfident: true,
+      }, settings);
+    }
+    assert.equal(snapAt100.isConfirmedLive, true, 'Expected confirmation by 100 ms under confirmMsOverride=100');
   });
 });

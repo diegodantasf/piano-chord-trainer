@@ -1052,8 +1052,11 @@
       };
     }
 
-    update(detection, chromaRes, { hasLiveAudio, dtMs = 16.67, holdTimeMs = 300 } = {}) {
-      const effectiveConfirmMs = Math.min(this.confirmMs, holdTimeMs);
+    update(detection, chromaRes, { hasLiveAudio, dtMs = 16.67, holdTimeMs = 300, confirmMsOverride = null } = {}) {
+      const baseConfirmMs = (typeof confirmMsOverride === 'number' && confirmMsOverride > 0)
+        ? confirmMsOverride
+        : this.confirmMs;
+      const effectiveConfirmMs = Math.min(baseConfirmMs, holdTimeMs);
 
       // Silence / below RMS gate immediately drops live confirmation so sticky mode
       // stays calm with zero phantom live keys or note pills.

@@ -14,7 +14,7 @@
   }
 
   const { PRESETS, CATALOG, parseSequenceString, getSuggestedPianoMidis } = Theory;
-  const { PIANO_PROFILES } = DSP;
+  const { PIANO_PROFILES, extractChroma, detectChordFromChroma } = DSP;
 
   const STORAGE_KEY = 'piano_chord_trainer_prefs_v1';
   const KEY_TO_MIDI = {
@@ -637,6 +637,7 @@
           micPreviewMuted,
         };
 
+        this._lastDetectionSource = 'local';
         if (
           this.mode === 'mic' &&
           this.prefs.detectionEngine === 'gpu' &&
@@ -648,11 +649,31 @@
             audioFrame.rms,
             CATALOG
           );
+          let localChroma = null;
+          let localDetection = null;
+          if (
+            (!adapted.detection.best || adapted.detection.confidence < 0.50) &&
+            audioFrame.rms >= this.getActiveGate() * 0.55
+          ) {
+            localChroma = extractChroma(
+              audioFrame.freqBuf,
+              audioFrame.sampleRate,
+              audioFrame.fftSize,
+              this.prefs.a4Hz,
+              this.prefs.pianoProfile,
+              audioFrame.timeBuf ? { timeBuf: audioFrame.timeBuf } : null
+            );
+            localDetection = detectChordFromChroma(localChroma, this.prefs.pianoProfile);
+          }
+          const fused = GpuChordClient.fuseGpuAndLocalFrame(adapted, localChroma, localDetection);
+          this._lastDetectionSource = fused.source;
           frameInput = {
             ...frameInput,
-            chromaRes: adapted.chromaRes,
-            detection: adapted.detection,
-            gpuOnsetSpreadMs: adapted.gpuOnsetSpreadMs,
+            chromaRes: fused.chromaRes,
+            detection: fused.detection,
+            gpuOnsetSpreadMs: fused.gpuOnsetSpreadMs,
+            confirmMsOverride: fused.confirmMsOverride,
+            isGpuConfident: fused.isGpuConfident,
           };
         }
 
@@ -680,6 +701,7 @@
           ? snap.detection.confidence
           : 0,
         detection_engine: this.prefs.detectionEngine,
+        detection_source: this._lastDetectionSource || (this.prefs.detectionEngine === 'gpu' ? 'gpu' : 'local'),
         play_style: this.prefs.playStyle,
         piano_profile: this.prefs.pianoProfile,
       };

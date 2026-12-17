@@ -128,10 +128,10 @@ class ChordDecoder:
 
     def __init__(
         self,
-        note_threshold: float = 0.35,
+        note_threshold: float = 0.25,
         onset_threshold: float = 0.25,
         pedal_threshold: float = 0.45,
-        tail_ms: float = 80.0,
+        tail_ms: float = 100.0,
         edge_skip_ms: float = 20.0,
         fps: int = FRAMES_PER_SECOND,
     ) -> None:

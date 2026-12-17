@@ -301,6 +301,75 @@
     return { chromaRes, detection, gpuOnsetSpreadMs };
   }
 
+  function fuseGpuAndLocalFrame(gpuAdapted, localChroma, localDetection) {
+    const gpuDet = gpuAdapted && gpuAdapted.detection;
+    const gpuBest = gpuDet && gpuDet.best;
+    const gpuConf = gpuDet && typeof gpuDet.confidence === 'number' ? gpuDet.confidence : 0;
+    const gpuSpread = gpuAdapted ? gpuAdapted.gpuOnsetSpreadMs : null;
+    const gpuChroma = gpuAdapted ? gpuAdapted.chromaRes : null;
+
+    if (gpuBest && gpuConf >= 0.50) {
+      return {
+        chromaRes: gpuChroma,
+        detection: gpuDet,
+        gpuOnsetSpreadMs: gpuSpread,
+        source: 'gpu',
+        confirmMsOverride: 100,
+        isGpuConfident: true,
+      };
+    }
+
+    const localValid = Boolean(
+      localDetection &&
+      !localDetection.isNoise &&
+      !localDetection.isSingleNote &&
+      localDetection.best
+    );
+    const localConf = localValid && typeof localDetection.confidence === 'number'
+      ? localDetection.confidence
+      : 0;
+    const localBassMidi = localChroma && typeof localChroma.lowestBassMidi === 'number'
+      ? localChroma.lowestBassMidi
+      : -1;
+
+    if (localValid && localConf >= 0.52 && localBassMidi >= 72) {
+      return {
+        chromaRes: localChroma,
+        detection: localDetection,
+        gpuOnsetSpreadMs: null,
+        source: 'fft_high_rescue',
+        confirmMsOverride: null,
+        isGpuConfident: false,
+      };
+    }
+
+    if (
+      gpuBest &&
+      gpuConf >= 0.20 &&
+      localValid &&
+      localConf >= 0.50 &&
+      localDetection.best.chord.key === gpuBest.chord.key
+    ) {
+      return {
+        chromaRes: localChroma,
+        detection: localDetection,
+        gpuOnsetSpreadMs: gpuSpread,
+        source: 'gpu_fft_corroborated',
+        confirmMsOverride: 120,
+        isGpuConfident: true,
+      };
+    }
+
+    return {
+      chromaRes: gpuChroma,
+      detection: gpuDet,
+      gpuOnsetSpreadMs: gpuSpread,
+      source: 'gpu',
+      confirmMsOverride: 100,
+      isGpuConfident: false,
+    };
+  }
+
   class GpuChordClient {
     constructor({ onStateChange, onMessage } = {}) {
       this.onStateChange = onStateChange || null;
@@ -332,8 +401,10 @@
       const parsed = new URL((baseUrl || DEFAULT_GPU_WS_URL).trim());
       parsed.searchParams.set('sr', '16000');
       parsed.searchParams.set('format', 'int16');
-      parsed.searchParams.set('hop_ms', '100');
-      parsed.searchParams.set('tail_ms', '80');
+      parsed.searchParams.set('window_s', '1.2');
+      parsed.searchParams.set('hop_ms', '80');
+      parsed.searchParams.set('tail_ms', '100');
+      parsed.searchParams.set('edge_skip_ms', '20');
       parsed.searchParams.set('smooth', 'false');
       if (token) parsed.searchParams.set('token', token);
       else parsed.searchParams.delete('token');
@@ -560,6 +631,7 @@
   GpuChordClient.downsampleFloatToInt16 = downsampleFloatToInt16;
   GpuChordClient.StreamingDownsampler = StreamingDownsampler;
   GpuChordClient.adaptGpuMessageToSessionFrame = adaptGpuMessageToSessionFrame;
+  GpuChordClient.fuseGpuAndLocalFrame = fuseGpuAndLocalFrame;
 
   if (typeof module !== 'undefined' && module.exports) {
     module.exports = GpuChordClient;
