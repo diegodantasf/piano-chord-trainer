@@ -2,6 +2,7 @@
   'use strict';
 
   const DSP = rootScope && rootScope.ChordDSP;
+  const GpuChordClient = rootScope && rootScope.GpuChordClient;
   if (!DSP) {
     throw new Error('ChordDSP module must be loaded before audio-engine.js.');
   }
@@ -28,6 +29,12 @@
       this.timeBuf = null;
       this.micGain = 1.0;
       this.wakeLock = null;
+
+      this._pcmTapCb = null;
+      this._pcmTapNode = null;
+      this._pcmTapIsWorklet = false;
+      this._pcmPending = [];
+      this._pcmTapGen = 0;
 
       this.activePadVoices = [];
       this.pendingPadTimers = [];
@@ -178,6 +185,9 @@
       this.micStream = stream;
       this.micSource = ctx.createMediaStreamSource(stream);
       this.micSource.connect(this.micFilters[0]);
+      if (this._pcmTapCb) {
+        this._attachPcmTapNode();
+      }
 
       stream.getAudioTracks().forEach((track) => {
         track.addEventListener('ended', () => {
@@ -189,6 +199,7 @@
     }
 
     disconnectMic() {
+      this._detachPcmTapNode();
       if (this.micSource) {
         try { this.micSource.disconnect(); } catch {}
         this.micSource = null;
@@ -198,6 +209,101 @@
           try { t.stop(); } catch {}
         });
         this.micStream = null;
+      }
+    }
+
+    enablePcmTap(onChunk16k) {
+      this._pcmTapCb = typeof onChunk16k === 'function' ? onChunk16k : null;
+      this._pcmPending = [];
+      if (this._pcmTapCb && this.micSource && this.ctx) {
+        return this._attachPcmTapNode();
+      }
+      return Promise.resolve();
+    }
+
+    disablePcmTap() {
+      this._pcmTapCb = null;
+      this._pcmPending = [];
+      this._detachPcmTapNode();
+    }
+
+    _detachPcmTapNode() {
+      this._pcmTapGen++;
+      if (this._pcmTapNode) {
+        try {
+          if (this._pcmTapIsWorklet && this._pcmTapNode.port) {
+            this._pcmTapNode.port.onmessage = null;
+          } else {
+            this._pcmTapNode.onaudioprocess = null;
+          }
+          this._pcmTapNode.disconnect();
+        } catch {}
+        this._pcmTapNode = null;
+        this._pcmTapIsWorklet = false;
+      }
+    }
+
+    async _attachPcmTapNode() {
+      this._detachPcmTapNode();
+      if (!this._pcmTapCb || !this.micSource || !this.ctx || !this.silentSink) return;
+      const gen = this._pcmTapGen;
+      const ctx = this.ctx;
+      const chunkSamples = 1600; // 100 ms @ 16 kHz
+
+      const handleBlock = (floatBlock) => {
+        if (gen !== this._pcmTapGen || !this._pcmTapCb) return;
+        const pcm16 = GpuChordClient
+          ? GpuChordClient.downsampleFloatToInt16(floatBlock, ctx.sampleRate, 16000)
+          : new Int16Array(0);
+        for (let i = 0; i < pcm16.length; i++) this._pcmPending.push(pcm16[i]);
+        while (this._pcmPending.length >= chunkSamples) {
+          const out = new Int16Array(this._pcmPending.splice(0, chunkSamples));
+          this._pcmTapCb(out);
+        }
+      };
+
+      if (ctx.audioWorklet && typeof AudioWorkletNode === 'function') {
+        try {
+          if (!ctx.__pianoPcmTapLoaded) {
+            const code = `
+              class PianoPcmTapProcessor extends AudioWorkletProcessor {
+                process(inputs) {
+                  const ch = inputs[0] && inputs[0][0];
+                  if (ch && ch.length) this.port.postMessage(new Float32Array(ch));
+                  return true;
+                }
+              }
+              registerProcessor('piano-pcm-tap', PianoPcmTapProcessor);
+            `;
+            const blobUrl = URL.createObjectURL(new Blob([code], { type: 'application/javascript' }));
+            try {
+              await ctx.audioWorklet.addModule(blobUrl);
+              ctx.__pianoPcmTapLoaded = true;
+            } finally {
+              URL.revokeObjectURL(blobUrl);
+            }
+          }
+          if (gen !== this._pcmTapGen || !this.micSource || this.ctx !== ctx) return;
+          const node = new AudioWorkletNode(ctx, 'piano-pcm-tap');
+          node.port.onmessage = (e) => handleBlock(e.data);
+          this.micSource.connect(node);
+          node.connect(this.silentSink);
+          this._pcmTapNode = node;
+          this._pcmTapIsWorklet = true;
+          return;
+        } catch {
+          // Fall back to ScriptProcessorNode below
+        }
+      }
+
+      if (gen !== this._pcmTapGen || !this.micSource || this.ctx !== ctx) return;
+      if (typeof ctx.createScriptProcessor === 'function') {
+        const sp = ctx.createScriptProcessor(2048, 1, 1);
+        sp.onaudioprocess = (e) => handleBlock(e.inputBuffer.getChannelData(0));
+        this.micSource.connect(sp);
+        sp.connect(this.silentSink);
+        this._pcmTapNode = sp;
+        this._pcmTapIsWorklet = false;
       }
     }
 

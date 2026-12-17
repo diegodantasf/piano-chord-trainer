@@ -1,0 +1,400 @@
+(function (rootScope) {
+  'use strict';
+
+  const DEFAULT_GPU_WS_URL = 'wss://192.168.18.5:8765/ws/stream';
+
+  const EXTENDED_QUALITY_MAP = {
+    maj9: 'maj7',
+    '9': '7',
+    m9: 'm7',
+  };
+
+  function isPrivateLanHost(hostname) {
+    if (!hostname) return false;
+    if (hostname === 'localhost' || hostname === '127.0.0.1') return true;
+    if (/^192\.168\.\d{1,3}\.\d{1,3}$/.test(hostname)) return true;
+    if (/^10\.\d{1,3}\.\d{1,3}\.\d{1,3}$/.test(hostname)) return true;
+    const m172 = hostname.match(/^172\.(\d{1,3})\.\d{1,3}\.\d{1,3}$/);
+    if (m172) {
+      const second = Number(m172[1]);
+      return second >= 16 && second <= 31;
+    }
+    return false;
+  }
+
+  function getDefaultGpuServerUrl(loc) {
+    if (
+      loc &&
+      isPrivateLanHost(loc.hostname) &&
+      String(loc.port) === '8765'
+    ) {
+      const wsProto = loc.protocol === 'https:' ? 'wss:' : 'ws:';
+      return `${wsProto}//${loc.host}/ws/stream`;
+    }
+    return DEFAULT_GPU_WS_URL;
+  }
+
+  function deriveHttpUrls(wsUrl) {
+    const fallback = {
+      healthUrl: 'https://192.168.18.5:8765/health',
+      uiUrl: 'https://192.168.18.5:8765/',
+    };
+    if (!wsUrl || typeof wsUrl !== 'string') return fallback;
+    try {
+      const parsed = new URL(wsUrl.trim());
+      const httpProto = parsed.protocol === 'ws:' ? 'http:' : 'https:';
+      const origin = `${httpProto}//${parsed.host}`;
+      return {
+        healthUrl: `${origin}/health`,
+        uiUrl: `${origin}/`,
+      };
+    } catch {
+      return fallback;
+    }
+  }
+
+  function downsampleFloatToInt16(floatArr, inSr, outSr = 16000) {
+    if (!floatArr || floatArr.length === 0) return new Int16Array(0);
+    if (!inSr || inSr === outSr) {
+      const out = new Int16Array(floatArr.length);
+      for (let i = 0; i < floatArr.length; i++) {
+        const s = Math.max(-1, Math.min(1, floatArr[i]));
+        out[i] = s < 0 ? Math.round(s * 32768) : Math.round(s * 32767);
+      }
+      return out;
+    }
+    const ratio = inSr / outSr;
+    const outLen = Math.floor(floatArr.length / ratio);
+    const out = new Int16Array(outLen);
+    for (let i = 0; i < outLen; i++) {
+      const start = Math.floor(i * ratio);
+      const end = Math.min(floatArr.length, Math.floor((i + 1) * ratio));
+      let sum = 0;
+      for (let j = start; j < end; j++) sum += floatArr[j];
+      const avg = sum / Math.max(1, end - start);
+      const s = Math.max(-1, Math.min(1, avg));
+      out[i] = s < 0 ? Math.round(s * 32768) : Math.round(s * 32767);
+    }
+    return out;
+  }
+
+  function adaptGpuMessageToSessionFrame(msg, rms, catalog) {
+    const safeRms = typeof rms === 'number' && Number.isFinite(rms) ? rms : 0;
+    const chroma = new Float32Array(12);
+    const chromaL2 = new Float32Array(12);
+    const rawPcEnergy = new Float32Array(12);
+    const activeMidis = new Set(Array.isArray(msg && msg.active_midis) ? msg.active_midis : []);
+
+    if (msg && Array.isArray(msg.active_notes) && msg.active_notes.length > 0) {
+      for (const note of msg.active_notes) {
+        const pc = typeof note.pitch_class === 'number'
+          ? ((note.pitch_class % 12) + 12) % 12
+          : (typeof note.midi === 'number' ? ((note.midi % 12) + 12) % 12 : -1);
+        if (pc < 0) continue;
+        const prob = typeof note.frame_prob === 'number'
+          ? note.frame_prob
+          : (typeof note.peak_prob === 'number' ? note.peak_prob : 0.8);
+        const val = Math.max(0.25, Math.min(1.0, prob / 0.75));
+        if (val > chroma[pc]) chroma[pc] = val;
+        if (typeof note.midi === 'number') activeMidis.add(note.midi);
+      }
+    } else {
+      for (const midi of activeMidis) {
+        const pc = ((midi % 12) + 12) % 12;
+        chroma[pc] = 1.0;
+      }
+    }
+
+    let l2Sq = 0;
+    let activePcCount = 0;
+    for (let pc = 0; pc < 12; pc++) {
+      if (chroma[pc] > 0) {
+        activePcCount++;
+        l2Sq += chroma[pc] * chroma[pc];
+        rawPcEnergy[pc] = chroma[pc] * Math.max(0.01, safeRms);
+      }
+    }
+    if (l2Sq > 0) {
+      const inv = 1 / Math.sqrt(l2Sq);
+      for (let pc = 0; pc < 12; pc++) chromaL2[pc] = chroma[pc] * inv;
+    }
+
+    const lowestBassPc = msg && typeof msg.bass_pc === 'number' ? msg.bass_pc : -1;
+    const lowestBassMidi = msg && typeof msg.bass_midi === 'number' ? msg.bass_midi : -1;
+    const chromaRes = {
+      chroma,
+      chromaL2,
+      rawPcEnergy,
+      lowestBassPc,
+      lowestBassMidi,
+      activeMidis,
+      maxDb: msg && typeof msg.rms_db === 'number' ? msg.rms_db : -90,
+      isNoise: false,
+    };
+
+    const rawLabel = msg && (msg.raw_chord !== undefined ? msg.raw_chord : msg.chord);
+    const hasChord = Boolean(
+      msg &&
+      rawLabel &&
+      rawLabel !== 'N' &&
+      msg.chord !== 'N' &&
+      typeof msg.root_pc === 'number'
+    );
+
+    let entry = null;
+    if (hasChord && Array.isArray(catalog)) {
+      const rawQual = typeof msg.quality === 'string' ? msg.quality : '';
+      const mappedQual = EXTENDED_QUALITY_MAP[rawQual] !== undefined
+        ? EXTENDED_QUALITY_MAP[rawQual]
+        : rawQual;
+      entry = catalog.find(c => c.root === msg.root_pc && c.typeId === mappedQual) || null;
+    }
+
+    const conf = msg && typeof msg.confidence === 'number' ? msg.confidence : 0;
+    const detection = entry
+      ? {
+          best: { chord: entry, score: 0.35 + conf / 1.45 },
+          second: null,
+          confidence: conf,
+          isSingleNote: false,
+          isNoise: false,
+        }
+      : {
+          best: null,
+          second: null,
+          confidence: 0,
+          isSingleNote: activePcCount === 1,
+          isNoise: false,
+        };
+
+    const gpuOnsetSpreadMs = msg && typeof msg.onset_spread_ms === 'number'
+      ? msg.onset_spread_ms
+      : null;
+
+    return { chromaRes, detection, gpuOnsetSpreadMs };
+  }
+
+  class GpuChordClient {
+    constructor({ onStateChange, onMessage } = {}) {
+      this.onStateChange = onStateChange || null;
+      this.onMessage = onMessage || null;
+
+      this.url = DEFAULT_GPU_WS_URL;
+      this.token = '';
+      this.active = false;
+      this.state = 'disconnected';
+      this.ws = null;
+      this.reconnectTimer = null;
+      this.backoffMs = 2000;
+
+      this.lastMessage = null;
+      this.lastMessageMs = 0;
+      this.lastInferMs = 0;
+      this.lastError = '';
+    }
+
+    _setState(state, info = {}) {
+      this.state = state;
+      if (info.error !== undefined) this.lastError = info.error;
+      if (this.onStateChange) {
+        this.onStateChange(state, { ...info, inferMs: this.lastInferMs });
+      }
+    }
+
+    _buildWsUrl(baseUrl, token) {
+      const parsed = new URL((baseUrl || DEFAULT_GPU_WS_URL).trim());
+      parsed.searchParams.set('sr', '16000');
+      parsed.searchParams.set('format', 'int16');
+      parsed.searchParams.set('hop_ms', '150');
+      parsed.searchParams.set('smooth', 'false');
+      if (token) parsed.searchParams.set('token', token);
+      else parsed.searchParams.delete('token');
+      return parsed.toString();
+    }
+
+    connect(url = this.url, token = this.token) {
+      this.url = url || DEFAULT_GPU_WS_URL;
+      this.token = token || '';
+      this.active = true;
+      this.backoffMs = 2000;
+      this._clearReconnect();
+      this._openSocket();
+    }
+
+    _clearReconnect() {
+      if (this.reconnectTimer) {
+        clearTimeout(this.reconnectTimer);
+        this.reconnectTimer = null;
+      }
+    }
+
+    _scheduleReconnect() {
+      this._clearReconnect();
+      if (!this.active) return;
+      const delay = this.backoffMs;
+      this.backoffMs = Math.min(15000, this.backoffMs * 2);
+      this.reconnectTimer = setTimeout(() => {
+        if (this.active) this._openSocket();
+      }, delay);
+    }
+
+    _openSocket() {
+      this._closeSocketOnly();
+      if (typeof WebSocket !== 'function') {
+        this._setState('error', { error: 'WebSocket unavailable' });
+        return;
+      }
+
+      let fullUrl;
+      try {
+        fullUrl = this._buildWsUrl(this.url, this.token);
+      } catch {
+        this._setState('error', { error: 'Invalid WebSocket URL' });
+        return;
+      }
+
+      this._setState('connecting', { url: fullUrl });
+      let socket;
+      try {
+        socket = new WebSocket(fullUrl);
+        socket.binaryType = 'arraybuffer';
+      } catch (err) {
+        this._setState('error', { error: (err && err.message) || 'Failed to open WebSocket' });
+        this._scheduleReconnect();
+        return;
+      }
+
+      this.ws = socket;
+
+      socket.onopen = () => {
+        if (this.ws !== socket) return;
+        this.backoffMs = 2000;
+        this._setState('connected', { url: fullUrl });
+      };
+
+      socket.onmessage = (ev) => {
+        if (this.ws !== socket) return;
+        try {
+          const msg = JSON.parse(ev.data);
+          if (msg && msg.type === 'chord') {
+            this.lastMessage = msg;
+            this.lastMessageMs = typeof performance !== 'undefined' ? performance.now() : Date.now();
+            if (typeof msg.infer_ms === 'number') this.lastInferMs = msg.infer_ms;
+            if (this.onMessage) this.onMessage(msg);
+          }
+        } catch {
+          // Ignore malformed JSON frames
+        }
+      };
+
+      socket.onerror = () => {
+        if (this.ws !== socket) return;
+        this._setState('error', { error: 'GPU server unreachable (local fallback active)' });
+      };
+
+      socket.onclose = () => {
+        if (this.ws !== socket) return;
+        this.ws = null;
+        if (!this.active) {
+          this._setState('disconnected');
+        } else {
+          this._setState('error', { error: 'GPU server disconnected (retrying)' });
+          this._scheduleReconnect();
+        }
+      };
+    }
+
+    _closeSocketOnly() {
+      if (this.ws) {
+        const s = this.ws;
+        this.ws = null;
+        try { s.onopen = s.onmessage = s.onerror = s.onclose = null; } catch {}
+        try { s.close(); } catch {}
+      }
+    }
+
+    disconnect() {
+      this.active = false;
+      this._clearReconnect();
+      this._closeSocketOnly();
+      this.lastMessage = null;
+      this.lastMessageMs = 0;
+      this.lastInferMs = 0;
+      this._setState('disconnected');
+    }
+
+    hasFreshFrame(nowMs, maxAgeMs = 1500) {
+      if (this.state !== 'connected' || !this.lastMessage || !this.lastMessageMs) return false;
+      return (nowMs - this.lastMessageMs) <= maxAgeMs;
+    }
+
+    sendPcmInt16(int16Array) {
+      if (!this.ws || this.ws.readyState !== WebSocket.OPEN) return false;
+      if (!int16Array || int16Array.length === 0) return false;
+      try {
+        this.ws.send(int16Array.buffer);
+        return true;
+      } catch {
+        return false;
+      }
+    }
+
+    sendReset() {
+      this.lastMessage = null;
+      this.lastMessageMs = 0;
+      if (!this.ws || this.ws.readyState !== WebSocket.OPEN) return false;
+      try {
+        this.ws.send(JSON.stringify({ type: 'reset' }));
+        return true;
+      } catch {
+        return false;
+      }
+    }
+
+    async testConnection(wsUrl = this.url, token = this.token) {
+      const { healthUrl } = deriveHttpUrls(wsUrl);
+      const controller = typeof AbortController === 'function' ? new AbortController() : null;
+      const timer = controller ? setTimeout(() => controller.abort(), 3000) : null;
+      try {
+        const headers = {};
+        if (token) headers.Authorization = `Bearer ${token}`;
+        const resp = await fetch(healthUrl, {
+          method: 'GET',
+          headers,
+          signal: controller ? controller.signal : undefined,
+        });
+        if (!resp.ok) {
+          return { ok: false, error: `HTTP ${resp.status}`, healthUrl };
+        }
+        const data = await resp.json();
+        return {
+          ok: data && data.status === 'ok',
+          gpuName: data && data.gpu_name ? data.gpu_name : 'GPU',
+          modelMode: data && data.model_mode ? data.model_mode : 'note_only',
+          healthUrl,
+        };
+      } catch (err) {
+        return {
+          ok: false,
+          error: (err && err.name === 'AbortError') ? 'Timeout (3s)' : ((err && err.message) || 'Network / TLS error'),
+          healthUrl,
+        };
+      } finally {
+        if (timer) clearTimeout(timer);
+      }
+    }
+  }
+
+  GpuChordClient.DEFAULT_GPU_WS_URL = DEFAULT_GPU_WS_URL;
+  GpuChordClient.getDefaultGpuServerUrl = getDefaultGpuServerUrl;
+  GpuChordClient.deriveHttpUrls = deriveHttpUrls;
+  GpuChordClient.downsampleFloatToInt16 = downsampleFloatToInt16;
+  GpuChordClient.adaptGpuMessageToSessionFrame = adaptGpuMessageToSessionFrame;
+
+  if (typeof module !== 'undefined' && module.exports) {
+    module.exports = GpuChordClient;
+  }
+  if (rootScope) {
+    rootScope.GpuChordClient = GpuChordClient;
+  }
+})(typeof globalThis !== 'undefined' ? globalThis : (typeof window !== 'undefined' ? window : this));

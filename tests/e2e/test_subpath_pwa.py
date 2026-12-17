@@ -40,6 +40,7 @@ class TestSubpathPwa(E2ETestCase):
             "src/theory.js",
             "src/dsp-frontend.js",
             "src/dsp.js",
+            "src/gpu-client.js",
             "src/audio-engine.js",
             "src/session.js",
             "src/views.js",
@@ -100,12 +101,12 @@ class TestSubpathPwa(E2ETestCase):
             "index.html must use classic <script defer> instead of type='module' so file:// works without CORS errors"
         )
 
-        # Verify sw.js cache version is piano-chord-trainer-v6
+        # Verify sw.js cache version is piano-chord-trainer-v7
         cache_match = re.search(r"CACHE_NAME\s*=\s*['\"]([^'\"]+)['\"]", sw_js)
         assert cache_match, "sw.js missing CACHE_NAME constant"
         cache_name = cache_match.group(1)
-        assert cache_name == "piano-chord-trainer-v6", (
-            f"sw.js CACHE_NAME must be 'piano-chord-trainer-v6', got '{cache_name}'"
+        assert cache_name == "piano-chord-trainer-v7", (
+            f"sw.js CACHE_NAME must be 'piano-chord-trainer-v7', got '{cache_name}'"
         )
 
         # Verify sw.js CORE_ASSETS precaches ALL 15 reorganized relative paths (including ./src/dsp-frontend.js)
@@ -122,7 +123,7 @@ class TestSubpathPwa(E2ETestCase):
                 + html_assets
             )
         )
-        assert len(expected_precache) == 15, f"Expected 15 precached relative assets, got {len(expected_precache)}: {expected_precache}"
+        assert len(expected_precache) == 16, f"Expected 16 precached relative assets, got {len(expected_precache)}: {expected_precache}"
         assert "./src/dsp-frontend.js" in core_assets, f"sw.js CORE_ASSETS missing './src/dsp-frontend.js': {core_assets}"
         missing_precache = [asset for asset in expected_precache if asset not in core_assets]
         assert not missing_precache, f"sw.js CORE_ASSETS missing required precache assets: {missing_precache}"

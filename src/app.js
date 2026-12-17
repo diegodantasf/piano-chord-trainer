@@ -3,16 +3,17 @@
 
   const Theory = window.ChordTheory;
   const DSP = window.ChordDSP;
+  const GpuChordClient = window.GpuChordClient;
   const AudioEngine = window.AudioEngine;
   const PracticeSession = window.PracticeSession;
   const PianoKeyboardView = window.PianoKeyboardView;
   const StageView = window.StageView;
 
-  if (!Theory || !DSP || !AudioEngine || !PracticeSession || !PianoKeyboardView || !StageView) {
+  if (!Theory || !DSP || !GpuChordClient || !AudioEngine || !PracticeSession || !PianoKeyboardView || !StageView) {
     throw new Error('Required Piano Chord Trainer modules failed to load.');
   }
 
-  const { PRESETS, parseSequenceString, getSuggestedPianoMidis } = Theory;
+  const { PRESETS, CATALOG, parseSequenceString, getSuggestedPianoMidis } = Theory;
   const { PIANO_PROFILES } = DSP;
 
   const STORAGE_KEY = 'piano_chord_trainer_prefs_v1';
@@ -50,6 +51,7 @@
       'holdTimeRange', 'holdTimeReadout', 'micGainRange', 'micGainReadout',
       'gateRange', 'gateReadout', 'a4Range', 'a4Readout',
       'micDeviceSelect', 'rawAudioChk', 'strictnessSelect', 'enforceSlashChk',
+      'detectionEngineSelect', 'gpuServerUrlInput', 'gpuTokenInput', 'gpuTestBtn', 'gpuOpenCertLink', 'gpuStatusBadge',
       'themeSelect', 'lowSampleRateWarn', 'audioTelemetryReadout',
       'progressSummary', 'lapBadge', 'timerReadout', 'resetSeqBtn', 'skipChordBtn',
       'sequenceRail', 'completionBanner', 'completionStats', 'playAgainBtn', 'nextPresetBtn',
@@ -80,6 +82,7 @@
       this.lastSettingsTrigger = null;
       this.selectedDeviceId = '';
       this.micMuteUntilMs = 0;
+      this._wasMicPreviewMuted = false;
       this.lastFrameMs = 0;
       this.rafId = null;
       this.startSeqId = 0;
@@ -100,9 +103,16 @@
         rawAudio: true,
         strictness: 'exact',
         enforceSlash: true,
+        detectionEngine: 'gpu',
+        gpuServerUrl: GpuChordClient.getDefaultGpuServerUrl(window.location),
+        gpuToken: '',
         theme: 'auto',
         pianoRange: 'auto',
       };
+
+      this.gpuClient = new GpuChordClient({
+        onStateChange: (state, info) => this.handleGpuStateChange(state, info),
+      });
 
       this.session = new PracticeSession();
       this.audio = new AudioEngine({
@@ -172,6 +182,9 @@
         if (typeof saved.rawAudio === 'boolean') this.prefs.rawAudio = saved.rawAudio;
         if (saved.strictness === 'exact' || saved.strictness === 'relaxed') this.prefs.strictness = saved.strictness;
         if (typeof saved.enforceSlash === 'boolean') this.prefs.enforceSlash = saved.enforceSlash;
+        if (saved.detectionEngine === 'gpu' || saved.detectionEngine === 'local') this.prefs.detectionEngine = saved.detectionEngine;
+        if (typeof saved.gpuServerUrl === 'string' && saved.gpuServerUrl.trim()) this.prefs.gpuServerUrl = saved.gpuServerUrl.trim();
+        if (typeof saved.gpuToken === 'string') this.prefs.gpuToken = saved.gpuToken;
         if (saved.theme === 'auto' || saved.theme === 'dark' || saved.theme === 'light') this.prefs.theme = saved.theme;
         if (['auto', 'low', 'mid', 'high', 'full'].includes(saved.pianoRange)) this.prefs.pianoRange = saved.pianoRange;
       } catch {
@@ -233,6 +246,11 @@
       this.el.rawAudioChk.checked = p.rawAudio;
       this.el.strictnessSelect.value = p.strictness;
       this.el.enforceSlashChk.checked = p.enforceSlash;
+      if (this.el.detectionEngineSelect) this.el.detectionEngineSelect.value = p.detectionEngine;
+      if (this.el.gpuServerUrlInput) this.el.gpuServerUrlInput.value = p.gpuServerUrl;
+      if (this.el.gpuTokenInput) this.el.gpuTokenInput.value = p.gpuToken;
+      this.updateGpuCertLink();
+      this.updateGpuBadge();
       this.el.themeSelect.value = p.theme;
       this.el.pianoRangeSelect.value = p.pianoRange;
       this.updateGateMarker();
@@ -289,6 +307,14 @@
           ? DSP.formatMicFilterLabel(sr)
           : `${DSP.MIC_FILTER_SPEC.highpassHz}–${(Math.min(DSP.MIC_FILTER_SPEC.lowpassHz, Math.floor(sr * DSP.MIC_FILTER_SPEC.lowpassNyquistRatio)) / 1000).toFixed(1)}kHz BP`;
         parts.push(bpLabel, this.prefs.rawAudio ? 'Raw mic' : 'Browser DSP');
+        if (this.prefs.detectionEngine === 'gpu') {
+          if (this.gpuClient.state === 'connected') {
+            const ms = this.gpuClient.lastInferMs ? ` · ${Math.round(this.gpuClient.lastInferMs)}ms` : '';
+            parts.push(`GPU WS${ms}`);
+          } else {
+            parts.push('Local fallback');
+          }
+        }
       }
       if (this.audio.hasWakeLock) parts.push('Awake');
       this.el.audioTelemetryReadout.textContent = parts.join(' · ');
@@ -341,6 +367,71 @@
       else delete this.el.statusDot.dataset.status;
     }
 
+    updateGpuCertLink() {
+      if (!this.el.gpuOpenCertLink) return;
+      const { healthUrl } = GpuChordClient.deriveHttpUrls(this.prefs.gpuServerUrl);
+      this.el.gpuOpenCertLink.href = healthUrl;
+    }
+
+    updateGpuBadge(overrideText = null) {
+      if (!this.el.gpuStatusBadge) return;
+      if (overrideText) {
+        this.el.gpuStatusBadge.textContent = overrideText;
+        return;
+      }
+      if (this.prefs.detectionEngine !== 'gpu') {
+        this.el.gpuStatusBadge.textContent = 'Browser FFT (Local)';
+        return;
+      }
+      const st = this.gpuClient.state;
+      if (st === 'connected') {
+        const ms = this.gpuClient.lastInferMs ? ` · ${Math.round(this.gpuClient.lastInferMs)}ms` : '';
+        this.el.gpuStatusBadge.textContent = `GPU Connected${ms}`;
+      } else if (st === 'connecting') {
+        this.el.gpuStatusBadge.textContent = 'Connecting (Local fallback)';
+      } else if (st === 'error') {
+        this.el.gpuStatusBadge.textContent = 'Local fallback (Server offline)';
+      } else {
+        this.el.gpuStatusBadge.textContent = 'GPU Server · Standby';
+      }
+    }
+
+    handleGpuStateChange(state) {
+      this.updateGpuBadge();
+      if (this.running && this.mode === 'mic') {
+        if (state === 'connected') {
+          this.setStatus('Listening (GPU)', 'listening');
+        } else {
+          this.setStatus('Listening (Mic)', 'listening');
+        }
+        this.updateAudioTelemetry();
+      }
+    }
+
+    shouldConnectGpuServer() {
+      if (this.mode !== 'mic' || this.prefs.detectionEngine !== 'gpu') return false;
+      if (window.location.protocol === 'file:') return false;
+      if (navigator.webdriver) {
+        const { uiUrl } = GpuChordClient.deriveHttpUrls(this.prefs.gpuServerUrl);
+        if (uiUrl !== `${window.location.origin}/`) return false;
+      }
+      return true;
+    }
+
+    startGpuStreamIfEnabled() {
+      if (!this.shouldConnectGpuServer()) {
+        this.audio.disablePcmTap();
+        this.gpuClient.disconnect();
+        return;
+      }
+      this.audio.enablePcmTap((chunk16k) => {
+        if (!this.running || this.mode !== 'mic') return;
+        if (performance.now() < this.micMuteUntilMs) return;
+        this.gpuClient.sendPcmInt16(chunk16k);
+      });
+      this.gpuClient.connect(this.prefs.gpuServerUrl, this.prefs.gpuToken);
+    }
+
     updateAudioUI() {
       const isMic = this.mode === 'mic';
       this.el.modeMicBtn.classList.toggle('is-active', isMic);
@@ -353,7 +444,10 @@
         this.el.toggleAudioText.textContent = 'Stop';
         this.el.toggleAudioBtn.classList.remove('ds-btn--primary');
         this.el.toggleAudioBtn.classList.add('ds-btn--active');
-        this.setStatus(isMic ? 'Listening (Mic)' : 'Listening (Synth)', 'listening');
+        const micLabel = (isMic && this.prefs.detectionEngine === 'gpu' && this.gpuClient.state === 'connected')
+          ? 'Listening (GPU)'
+          : 'Listening (Mic)';
+        this.setStatus(isMic ? micLabel : 'Listening (Synth)', 'listening');
       } else {
         this.el.toggleAudioText.textContent = isMic ? 'Listen' : 'Start';
         this.el.toggleAudioBtn.classList.add('ds-btn--primary');
@@ -414,6 +508,7 @@
       this.running = true;
       this.lastFrameMs = performance.now();
       this.session.markSessionStarted(this.lastFrameMs);
+      this.startGpuStreamIfEnabled();
       this.updateAudioUI();
       this.updateAudioTelemetry();
       this.audio.acquireWakeLock(() => this.running);
@@ -442,6 +537,8 @@
         cancelAnimationFrame(this.rafId);
         this.rafId = null;
       }
+      this.audio.disablePcmTap();
+      this.gpuClient.disconnect();
       this.audio.disconnectMic();
       this.audio.fadeOutPadVoices();
       this.audio.releaseWakeLock();
@@ -512,20 +609,44 @@
         const audioFrame = this.audio.readFrame();
         this.stageView.updateLevelMeter(audioFrame.rms);
 
-        const snap = this.session.processFrame(
-          {
-            freqBuf: audioFrame.freqBuf,
-            timeBuf: audioFrame.timeBuf,
-            rms: audioFrame.rms,
-            sampleRate: audioFrame.sampleRate,
-            fftSize: audioFrame.fftSize,
-            nowMs: now,
-            dtMs: dt,
-            activeGate: this.getActiveGate(),
-            micPreviewMuted: this.mode === 'mic' && now < this.micMuteUntilMs,
-          },
-          this.prefs
-        );
+        const micPreviewMuted = this.mode === 'mic' && now < this.micMuteUntilMs;
+        if (this._wasMicPreviewMuted && !micPreviewMuted && this.gpuClient.state === 'connected') {
+          this.gpuClient.sendReset();
+        }
+        this._wasMicPreviewMuted = micPreviewMuted;
+
+        let frameInput = {
+          freqBuf: audioFrame.freqBuf,
+          timeBuf: audioFrame.timeBuf,
+          rms: audioFrame.rms,
+          sampleRate: audioFrame.sampleRate,
+          fftSize: audioFrame.fftSize,
+          nowMs: now,
+          dtMs: dt,
+          activeGate: this.getActiveGate(),
+          micPreviewMuted,
+        };
+
+        if (
+          this.mode === 'mic' &&
+          this.prefs.detectionEngine === 'gpu' &&
+          !micPreviewMuted &&
+          this.gpuClient.hasFreshFrame(now)
+        ) {
+          const adapted = GpuChordClient.adaptGpuMessageToSessionFrame(
+            this.gpuClient.lastMessage,
+            audioFrame.rms,
+            CATALOG
+          );
+          frameInput = {
+            ...frameInput,
+            chromaRes: adapted.chromaRes,
+            detection: adapted.detection,
+            gpuOnsetSpreadMs: adapted.gpuOnsetSpreadMs,
+          };
+        }
+
+        const snap = this.session.processFrame(frameInput, this.prefs);
 
         if (snap.advanceEvent) this.handleAdvanceEvent(snap.advanceEvent);
         this.renderLiveViews(snap);
@@ -575,6 +696,7 @@
 
     resetProgress() {
       this.session.resetProgress(this.running, performance.now());
+      if (this.gpuClient.state === 'connected') this.gpuClient.sendReset();
       this.stageView.resetProgressChrome();
       this.renderStage(false);
     }
@@ -754,6 +876,57 @@
         this.prefs.enforceSlash = el.enforceSlashChk.checked;
         this.savePreferences();
       });
+
+      if (el.detectionEngineSelect) {
+        el.detectionEngineSelect.addEventListener('change', () => {
+          this.prefs.detectionEngine = el.detectionEngineSelect.value === 'local' ? 'local' : 'gpu';
+          this.savePreferences();
+          if (this.running && this.mode === 'mic') {
+            this.startGpuStreamIfEnabled();
+          }
+          this.updateGpuBadge();
+          this.updateAudioUI();
+          this.updateAudioTelemetry();
+        });
+      }
+
+      if (el.gpuServerUrlInput) {
+        el.gpuServerUrlInput.addEventListener('change', () => {
+          const val = el.gpuServerUrlInput.value.trim();
+          this.prefs.gpuServerUrl = val || GpuChordClient.getDefaultGpuServerUrl(window.location);
+          el.gpuServerUrlInput.value = this.prefs.gpuServerUrl;
+          this.updateGpuCertLink();
+          this.savePreferences();
+          if (this.running && this.mode === 'mic' && this.prefs.detectionEngine === 'gpu') {
+            this.startGpuStreamIfEnabled();
+          }
+        });
+      }
+
+      if (el.gpuTokenInput) {
+        el.gpuTokenInput.addEventListener('change', () => {
+          this.prefs.gpuToken = el.gpuTokenInput.value;
+          this.savePreferences();
+          if (this.running && this.mode === 'mic' && this.prefs.detectionEngine === 'gpu') {
+            this.startGpuStreamIfEnabled();
+          }
+        });
+      }
+
+      if (el.gpuTestBtn) {
+        el.gpuTestBtn.addEventListener('click', async () => {
+          this.updateGpuBadge('Testing...');
+          const res = await this.gpuClient.testConnection(
+            this.prefs.gpuServerUrl,
+            this.prefs.gpuToken
+          );
+          if (res.ok) {
+            this.updateGpuBadge(`OK · ${res.gpuName} (${res.modelMode})`);
+          } else {
+            this.updateGpuBadge(`Failed: ${res.error}`);
+          }
+        });
+      }
 
       el.themeSelect.addEventListener('change', () => {
         this.applyTheme(el.themeSelect.value);

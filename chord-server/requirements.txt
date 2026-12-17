@@ -1,0 +1,20 @@
+# PyTorch with CUDA should be installed first from the PyTorch index, e.g.:
+#   uv pip install torch torchvision torchaudio --index-url https://download.pytorch.org/whl/cu124
+numpy<2
+scipy
+soundfile
+librosa
+torchlibrosa
+mido
+matplotlib
+huggingface_hub
+piano_transcription_inference
+fastapi
+uvicorn[standard]
+python-multipart
+websockets
+cryptography
+httpx
+pystray
+Pillow
+pytest

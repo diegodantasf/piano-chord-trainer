@@ -3,3 +3,5 @@ __pycache__/
 .DS_Store
 node_modules/
 *.tmp
+.pytest_cache/
+chord-server/benchmarks/phase1_results.json

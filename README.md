@@ -6,6 +6,7 @@ Real-time polyphonic piano chord progression trainer built as a zero-dependency 
 `https://diegodantasf.github.io/piano-chord-trainer/`
 
 ## Features
+- **Local GPU Server (Default, Auto-Fallback):** Connects by default over LAN `wss://` to the companion `chord-server/` (ByteDance CRNN on CUDA) for high-accuracy 88-key chord, inversion, and slash detection, and seamlessly falls back to the built-in browser Web Audio FFT pipeline whenever the server is offline or you're away from home Wi-Fi.
 - **Full 88-Key (`A0–C8`) Mic Bandpass & Spectral Frontend:** 7-stage Web Audio Butterworth bandpass filter (6th-order `48 Hz` HPF + 8th-order `4500 Hz` LPF, Nyquist-clamped) rejects sub-48 Hz cabinet/pedal rumble and >5 kHz hammer clicks/hiss while preserving `C8` (`4186 Hz`). Paired with dual-resolution FFT (`16384-pt` Blackman + fast trailing `2048-pt` `0.84`-scaled Hann `>= 1000 Hz`), 4-band median local crest gating (`crestDb >= 17.5 dB`, `localCrestDb >= 15.5 dB`, `maxDb >= -88 dB`), Railsback/Tukey stretch tracking, and stiff-string inharmonic sub-bass harmonic-comb inference (`A0–E2`, including `85 Hz` smartphone-HPF missing-fundamental recovery) to reject white/pink/HVAC room noise and isolated bass/treble single notes.
 - **Anti-Flicker Chord Confirmation (`T = 220 ms`):** Schmitt-trigger confirmation window (`0.50` entry / `0.42` sustain hysteresis, `80 ms` live / `55 ms` candidate beating grace, `0.55×` RMS sustain hysteresis for fast treble decay, and same-strike sustain-tail subset power-chord suppression) gates the chord readout, status pill, hold progress bar, target note pills, and piano keyboard highlights so brief transients, stray single notes, and `< 220 ms` blips never flicker while preserving zero added step-advance latency.
 - **Piano Model Optimization (`Default Piano` & `Yamaha CLP-845`):** Calibrated parabolic FFT peak picking and non-cascading MIDI-level overtone/VRM de-emphasis with two-signal right-hand chord-tone protection tuned for both acoustic pianos and Yamaha Clavinova CLP-845 (CFX/Bösendorfer harmonics, VRM sympathetic resonance, deep bass response, wide 5-octave voicings, and A4=440Hz precision).
@@ -33,11 +34,13 @@ piano-chord-trainer/
 │   ├── theory.js                     # Music theory tables, chord parser, presets & voicings (ChordTheory)
 │   ├── dsp-frontend.js               # Stage 1–2 bandpass spec, dual-res FFT, Railsback & sub-bass comb (ChordDSPFrontend)
 │   ├── dsp.js                        # Stages 3–6 harmonic cleaning, chroma/bass, scoring, onsets & gate (ChordDSP)
-│   ├── audio-engine.js               # Web Audio 7-stage mic bandpass chain, synth, metronome & Wake Lock (AudioEngine)
+│   ├── gpu-client.js                 # WebSocket GPU server client + frame adapter (GpuChordClient)
+│   ├── audio-engine.js               # Web Audio 7-stage mic bandpass chain, PCM tap, synth & Wake Lock (AudioEngine)
 │   ├── session.js                    # Zero-DOM progression state machine, RMS hysteresis & stats (PracticeSession)
 │   ├── views.js                      # Multi-touch SVG piano keyboard with inclusive color+shape keys (PianoKeyboardView)
 │   ├── stage-view.js                 # Practice stage DOM view, voicing selector & coaching banner (StageView)
 │   └── app.js                        # Thin UI coordinator, fullscreen Preferences modal & rAF loop (ChordTrainerApp)
+├── chord-server/                     # Local-network FastAPI + WSS CUDA piano chord server & Windows Tray app
 └── tests/
     ├── unit/                         # Fast pure-JS unit tests (node:test — 71 tests across 5 modules)
     │   ├── theory.test.mjs           # ChordTheory parsing, presets, slash chords & voicings

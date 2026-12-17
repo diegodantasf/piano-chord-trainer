@@ -19,6 +19,7 @@
   <script defer src="./src/theory.js"></script>
   <script defer src="./src/dsp-frontend.js"></script>
   <script defer src="./src/dsp.js"></script>
+  <script defer src="./src/gpu-client.js"></script>
   <script defer src="./src/audio-engine.js"></script>
   <script defer src="./src/session.js"></script>
   <script defer src="./src/views.js"></script>
@@ -358,6 +359,31 @@
                   <input id="rawAudioChk" type="checkbox" role="switch" class="ds-switch__input" checked />
                   <span>Raw musical audio (disable echo and noise filters)</span>
                 </label>
+              </div>
+
+              <div class="ds-field prefs-span-full">
+                <div class="ds-field__head">
+                  <label for="detectionEngineSelect" class="ds-field__label">Chord Recognition Engine</label>
+                  <span id="gpuStatusBadge" class="ds-badge ds-badge--neutral mono tabular">GPU Server · Standby</span>
+                </div>
+                <select id="detectionEngineSelect" class="ds-select">
+                  <option value="gpu" selected>GPU Server (LAN, auto-fallback to Browser FFT)</option>
+                  <option value="local">Browser FFT (Local only)</option>
+                </select>
+              </div>
+
+              <div class="ds-field">
+                <label for="gpuServerUrlInput" class="ds-field__label">GPU WebSocket URL</label>
+                <div class="custom-seq-form">
+                  <input id="gpuServerUrlInput" type="url" class="ds-input mono" value="wss://192.168.18.5:8765/ws/stream" autocomplete="off" spellcheck="false" />
+                  <button id="gpuTestBtn" type="button" class="ds-btn ds-btn--secondary">Test</button>
+                  <a id="gpuOpenCertLink" href="https://192.168.18.5:8765/health" target="_blank" rel="noopener" class="ds-btn ds-btn--secondary">Accept Cert</a>
+                </div>
+              </div>
+
+              <div class="ds-field">
+                <label for="gpuTokenInput" class="ds-field__label">Server Token (optional)</label>
+                <input id="gpuTokenInput" type="password" class="ds-input mono" placeholder="Optional API token" autocomplete="off" />
               </div>
             </div>
 

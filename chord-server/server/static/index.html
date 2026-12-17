@@ -1,0 +1,595 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Piano Chord GPU Studio (LAN)</title>
+  <style>
+    :root {
+      --bg: #0d1117;
+      --surface: #161b22;
+      --surface-2: #21262d;
+      --border: #30363d;
+      --text: #f0f6fc;
+      --muted: #8b949e;
+      --accent: #58a6ff;
+      --green: #3fb950;
+      --amber: #d29922;
+      --red: #f85149;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100dvh;
+      display: flex;
+      flex-direction: column;
+      padding: 12px;
+      gap: 12px;
+    }
+    header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .title { font-size: 1rem; font-weight: 700; letter-spacing: -0.01em; }
+    .pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 0.78rem;
+      padding: 4px 10px;
+      border-radius: 999px;
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      color: var(--muted);
+    }
+    .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--muted); }
+    .dot.live { background: var(--green); box-shadow: 0 0 8px var(--green); }
+    .dot.err { background: var(--red); }
+
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 16px;
+    }
+    .chord-stage {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      text-align: center;
+      gap: 10px;
+      padding: 20px 14px;
+    }
+    .chord-name {
+      font-size: clamp(2.8rem, 12vw, 4.8rem);
+      font-weight: 800;
+      line-height: 1.05;
+      letter-spacing: -0.03em;
+      min-height: 1.1em;
+    }
+    .chord-name.empty { color: var(--muted); font-weight: 600; font-size: clamp(2rem, 8vw, 3rem); }
+    .badges { display: flex; gap: 8px; flex-wrap: wrap; justify-content: center; }
+    .badge {
+      font-size: 0.82rem;
+      padding: 4px 10px;
+      border-radius: 8px;
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      color: var(--text);
+    }
+    .badge.accent { border-color: rgba(88, 166, 255, 0.5); color: var(--accent); }
+    .conf-wrap { width: 100%; max-width: 360px; }
+    .conf-bar {
+      height: 8px;
+      border-radius: 999px;
+      background: var(--surface-2);
+      overflow: hidden;
+    }
+    .conf-fill {
+      height: 100%;
+      width: 0%;
+      background: linear-gradient(90deg, var(--accent), var(--green));
+      transition: width 90ms linear;
+    }
+
+    .notes-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      justify-content: center;
+      min-height: 30px;
+    }
+    .note-pill {
+      padding: 4px 9px;
+      border-radius: 6px;
+      background: rgba(88, 166, 255, 0.14);
+      border: 1px solid rgba(88, 166, 255, 0.45);
+      color: #cfe6ff;
+      font-size: 0.82rem;
+      font-weight: 600;
+    }
+    .note-pill.bass {
+      background: rgba(63, 185, 80, 0.16);
+      border-color: rgba(63, 185, 80, 0.5);
+      color: #b7f5c3;
+    }
+
+    /* 88-key mini piano (A0=21 .. C8=108) */
+    .piano-scroll {
+      overflow-x: auto;
+      padding-bottom: 4px;
+    }
+    .piano {
+      position: relative;
+      height: 76px;
+      min-width: 620px;
+      width: 100%;
+      user-select: none;
+    }
+    .key-white {
+      position: absolute;
+      top: 0;
+      bottom: 0;
+      background: #e6edf3;
+      border: 1px solid #30363d;
+      border-radius: 0 0 4px 4px;
+      transition: background 60ms linear;
+    }
+    .key-white.active { background: #58a6ff; }
+    .key-white.bass { background: #3fb950; }
+    .key-black {
+      position: absolute;
+      top: 0;
+      height: 62%;
+      background: #161b22;
+      border: 1px solid #000;
+      border-radius: 0 0 3px 3px;
+      z-index: 2;
+      transition: background 60ms linear;
+    }
+    .key-black.active { background: #1f6feb; }
+    .key-black.bass { background: #238636; }
+
+    .controls {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+    .btn-row { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
+    button {
+      appearance: none;
+      border: 1px solid var(--border);
+      background: var(--surface-2);
+      color: var(--text);
+      padding: 12px 18px;
+      border-radius: 10px;
+      font-size: 0.95rem;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    button.primary {
+      background: #238636;
+      border-color: #2ea043;
+      color: #fff;
+      flex: 1 1 160px;
+    }
+    button.primary.stop {
+      background: #da3633;
+      border-color: #f85149;
+    }
+    .grid-toggles {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+      gap: 10px;
+    }
+    label.ctrl {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 8px 10px;
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      font-size: 0.84rem;
+    }
+    input[type="range"] { width: 90px; }
+    input[type="password"] {
+      background: var(--bg);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 4px 8px;
+      width: 120px;
+      font-size: 0.82rem;
+    }
+
+    .metrics {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(110px, 1fr));
+      gap: 8px;
+      font-size: 0.8rem;
+      color: var(--muted);
+    }
+    .metric {
+      background: var(--surface-2);
+      border-radius: 8px;
+      padding: 8px 10px;
+    }
+    .metric b { display: block; color: var(--text); font-size: 0.95rem; margin-top: 2px; }
+    .meter-bar {
+      height: 6px;
+      border-radius: 999px;
+      background: var(--bg);
+      overflow: hidden;
+      margin-top: 6px;
+    }
+    .meter-fill {
+      height: 100%;
+      width: 0%;
+      background: var(--green);
+      transition: width 60ms linear;
+    }
+    .err-banner {
+      display: none;
+      padding: 10px 12px;
+      border-radius: 10px;
+      background: rgba(248, 81, 73, 0.14);
+      border: 1px solid rgba(248, 81, 73, 0.5);
+      color: #ffdcd7;
+      font-size: 0.85rem;
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="title">Piano Chord GPU Studio</div>
+    <div class="pill"><span id="statusDot" class="dot"></span><span id="statusText">Idle</span></div>
+  </header>
+
+  <div id="errBanner" class="err-banner"></div>
+
+  <section class="card chord-stage">
+    <div id="chordName" class="chord-name empty">No Chord</div>
+    <div class="badges">
+      <span id="invBadge" class="badge accent">—</span>
+      <span id="rawBadge" class="badge">Raw: —</span>
+      <span id="confBadge" class="badge">Conf: 0%</span>
+    </div>
+    <div class="conf-wrap"><div class="conf-bar"><div id="confFill" class="conf-fill"></div></div></div>
+    <div id="notesRow" class="notes-row"></div>
+  </section>
+
+  <section class="card">
+    <div class="piano-scroll">
+      <div id="piano" class="piano" aria-label="88-key piano visualizer"></div>
+    </div>
+  </section>
+
+  <section class="card controls">
+    <div class="btn-row">
+      <button id="toggleBtn" class="primary">Start Mic Stream</button>
+      <button id="resetBtn">Reset Buffer</button>
+    </div>
+
+    <div class="grid-toggles">
+      <label class="ctrl">
+        <span>Smooth</span>
+        <input id="smoothChk" type="checkbox" checked />
+      </label>
+      <label class="ctrl">
+        <span>Prefer Flats</span>
+        <input id="flatsChk" type="checkbox" />
+      </label>
+      <label class="ctrl">
+        <span>Thresh <b id="threshVal">0.35</b></span>
+        <input id="threshRng" type="range" min="0.15" max="0.65" step="0.05" value="0.35" />
+      </label>
+      <label class="ctrl">
+        <span>Token</span>
+        <input id="tokenInp" type="password" placeholder="Optional" />
+      </label>
+    </div>
+
+    <div class="metrics">
+      <div class="metric">GPU Latency<b id="mLatency">—</b></div>
+      <div class="metric">Onset Spread<b id="mSpread">—</b></div>
+      <div class="metric">Buffer<b id="mBuffer">—</b></div>
+      <div class="metric">
+        Mic RMS (<span id="mRms">-∞ dB</span>)
+        <div class="meter-bar"><div id="rmsFill" class="meter-fill"></div></div>
+      </div>
+    </div>
+  </section>
+
+  <script>
+    (() => {
+      const TARGET_SR = 16000;
+      const BLACK_PCS = new Set([1, 3, 6, 8, 10]);
+
+      const el = (id) => document.getElementById(id);
+      const statusDot = el("statusDot");
+      const statusText = el("statusText");
+      const errBanner = el("errBanner");
+      const chordName = el("chordName");
+      const invBadge = el("invBadge");
+      const rawBadge = el("rawBadge");
+      const confBadge = el("confBadge");
+      const confFill = el("confFill");
+      const notesRow = el("notesRow");
+      const pianoEl = el("piano");
+      const toggleBtn = el("toggleBtn");
+      const resetBtn = el("resetBtn");
+      const smoothChk = el("smoothChk");
+      const flatsChk = el("flatsChk");
+      const threshRng = el("threshRng");
+      const threshVal = el("threshVal");
+      const tokenInp = el("tokenInp");
+      const mLatency = el("mLatency");
+      const mSpread = el("mSpread");
+      const mBuffer = el("mBuffer");
+      const mRms = el("mRms");
+      const rmsFill = el("rmsFill");
+
+      // Render 88-key mini piano (MIDI 21..108, 52 white keys)
+      const keyNodes = new Map();
+      const whitePositions = new Map();
+      let whiteIdx = 0;
+      for (let m = 21; m <= 108; m++) {
+        if (!BLACK_PCS.has(m % 12)) {
+          whitePositions.set(m, whiteIdx++);
+        }
+      }
+      const whiteWidthPct = 100 / whiteIdx;
+      for (let m = 21; m <= 108; m++) {
+        const isBlack = BLACK_PCS.has(m % 12);
+        const key = document.createElement("div");
+        key.className = isBlack ? "key-black" : "key-white";
+        if (!isBlack) {
+          key.style.left = `${whitePositions.get(m) * whiteWidthPct}%`;
+          key.style.width = `${whiteWidthPct}%`;
+        } else {
+          const prevWhite = whitePositions.get(m - 1);
+          key.style.left = `${(prevWhite + 0.65) * whiteWidthPct}%`;
+          key.style.width = `${whiteWidthPct * 0.7}%`;
+        }
+        pianoEl.appendChild(key);
+        keyNodes.set(m, key);
+      }
+
+      let ws = null;
+      let audioCtx = null;
+      let mediaStream = null;
+      let sourceNode = null;
+      let workletNode = null;
+      let scriptNode = null;
+      let running = false;
+
+      function setStatus(state, text) {
+        statusDot.className = "dot" + (state === "live" ? " live" : state === "err" ? " err" : "");
+        statusText.textContent = text;
+      }
+
+      function showError(msg) {
+        if (!msg) { errBanner.style.display = "none"; return; }
+        errBanner.textContent = msg;
+        errBanner.style.display = "block";
+      }
+
+      function downsampleToInt16(floatArr, inSr, outSr) {
+        if (inSr === outSr) {
+          const out = new Int16Array(floatArr.length);
+          for (let i = 0; i < floatArr.length; i++) {
+            const s = Math.max(-1, Math.min(1, floatArr[i]));
+            out[i] = s < 0 ? s * 32768 : s * 32767;
+          }
+          return out;
+        }
+        const ratio = inSr / outSr;
+        const outLen = Math.floor(floatArr.length / ratio);
+        const out = new Int16Array(outLen);
+        for (let i = 0; i < outLen; i++) {
+          const start = Math.floor(i * ratio);
+          const end = Math.min(floatArr.length, Math.floor((i + 1) * ratio));
+          let sum = 0;
+          for (let j = start; j < end; j++) sum += floatArr[j];
+          const avg = sum / Math.max(1, end - start);
+          const s = Math.max(-1, Math.min(1, avg));
+          out[i] = s < 0 ? s * 32768 : s * 32767;
+        }
+        return out;
+      }
+
+      function updateUI(msg) {
+        const chord = msg.chord || "N";
+        if (chord === "N") {
+          chordName.textContent = "No Chord";
+          chordName.classList.add("empty");
+        } else {
+          chordName.textContent = chord;
+          chordName.classList.remove("empty");
+        }
+        invBadge.textContent = msg.inversion || "—";
+        rawBadge.textContent = `Raw: ${msg.raw_chord || "N"}`;
+        const confPct = Math.round((msg.confidence || 0) * 100);
+        confBadge.textContent = `Conf: ${confPct}%`;
+        confFill.style.width = `${confPct}%`;
+
+        notesRow.innerHTML = "";
+        const activeSet = new Set(msg.active_midis || []);
+        for (const n of (msg.active_notes || [])) {
+          const pill = document.createElement("span");
+          pill.className = "note-pill" + (n.midi === msg.bass_midi ? " bass" : "");
+          pill.textContent = n.name;
+          notesRow.appendChild(pill);
+        }
+
+        for (const [m, node] of keyNodes.entries()) {
+          node.classList.remove("active", "bass");
+          if (activeSet.has(m)) {
+            node.classList.add(m === msg.bass_midi ? "bass" : "active");
+          }
+        }
+
+        mLatency.textContent = msg.infer_ms ? `${msg.infer_ms.toFixed(1)} ms` : "0 ms (idle)";
+        mSpread.textContent = msg.onset_spread_ms ? `${msg.onset_spread_ms} ms` : "0 ms";
+        mBuffer.textContent = msg.buffered_s ? `${msg.buffered_s.toFixed(2)} s` : "—";
+        const rmsDb = typeof msg.rms_db === "number" ? msg.rms_db : -90;
+        mRms.textContent = `${rmsDb.toFixed(1)} dB`;
+        const meterPct = Math.max(0, Math.min(100, ((rmsDb + 75) / 65) * 100));
+        rmsFill.style.width = `${meterPct}%`;
+      }
+
+      function sendConfig() {
+        if (ws && ws.readyState === WebSocket.OPEN) {
+          ws.send(JSON.stringify({
+            type: "config",
+            smooth: smoothChk.checked,
+            prefer_flats: flatsChk.checked ? true : null,
+            note_threshold: parseFloat(threshRng.value),
+          }));
+        }
+      }
+
+      async function start() {
+        showError("");
+        if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+          showError("Microphone API unavailable. Open this page via HTTPS on mobile Chrome.");
+          return;
+        }
+        try {
+          setStatus("connecting", "Requesting mic...");
+          mediaStream = await navigator.mediaDevices.getUserMedia({
+            audio: {
+              echoCancellation: false,
+              noiseSuppression: false,
+              autoGainControl: false,
+            }
+          });
+          audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+          const proto = location.protocol === "https:" ? "wss:" : "ws:";
+          const params = new URLSearchParams({
+            sr: String(TARGET_SR),
+            format: "int16",
+            smooth: String(smoothChk.checked),
+            note_threshold: threshRng.value,
+          });
+          if (flatsChk.checked) params.set("prefer_flats", "true");
+          const tok = tokenInp.value.trim();
+          if (tok) params.set("token", tok);
+
+          ws = new WebSocket(`${proto}//${location.host}/ws/stream?${params.toString()}`);
+          ws.binaryType = "arraybuffer";
+
+          await new Promise((resolve, reject) => {
+            ws.onopen = resolve;
+            ws.onerror = () => reject(new Error("WebSocket connection failed"));
+          });
+
+          ws.onmessage = (ev) => {
+            try {
+              const data = JSON.parse(ev.data);
+              if (data.type === "chord") updateUI(data);
+            } catch (_) {}
+          };
+          ws.onclose = () => {
+            if (running) stop("Disconnected");
+          };
+
+          sourceNode = audioCtx.createMediaStreamSource(mediaStream);
+          let pending = [];
+          const chunkOutSamples = 1600; // 100 ms @ 16 kHz
+
+          const handleFloatBlock = (inputFloat) => {
+            if (!ws || ws.readyState !== WebSocket.OPEN) return;
+            const pcm16 = downsampleToInt16(inputFloat, audioCtx.sampleRate, TARGET_SR);
+            for (let i = 0; i < pcm16.length; i++) pending.push(pcm16[i]);
+            while (pending.length >= chunkOutSamples) {
+              const slice = new Int16Array(pending.splice(0, chunkOutSamples));
+              ws.send(slice.buffer);
+            }
+          };
+
+          const muteGain = audioCtx.createGain();
+          muteGain.gain.value = 0;
+
+          if (audioCtx.audioWorklet) {
+            const workletCode = `
+              class PcmTapProcessor extends AudioWorkletProcessor {
+                process(inputs) {
+                  const ch = inputs[0] && inputs[0][0];
+                  if (ch && ch.length) this.port.postMessage(new Float32Array(ch));
+                  return true;
+                }
+              }
+              registerProcessor("pcm-tap", PcmTapProcessor);
+            `;
+            const blobUrl = URL.createObjectURL(new Blob([workletCode], { type: "application/javascript" }));
+            await audioCtx.audioWorklet.addModule(blobUrl);
+            URL.revokeObjectURL(blobUrl);
+            workletNode = new AudioWorkletNode(audioCtx, "pcm-tap");
+            workletNode.port.onmessage = (e) => handleFloatBlock(e.data);
+            sourceNode.connect(workletNode);
+            workletNode.connect(muteGain);
+            muteGain.connect(audioCtx.destination);
+          } else {
+            scriptNode = audioCtx.createScriptProcessor(2048, 1, 1);
+            scriptNode.onaudioprocess = (e) => handleFloatBlock(e.inputBuffer.getChannelData(0));
+            sourceNode.connect(scriptNode);
+            scriptNode.connect(muteGain);
+            muteGain.connect(audioCtx.destination);
+          }
+
+          running = true;
+          toggleBtn.textContent = "Stop Mic Stream";
+          toggleBtn.classList.add("stop");
+          setStatus("live", `Streaming (${audioCtx.sampleRate}→16k Hz)`);
+        } catch (err) {
+          showError(err && err.message ? err.message : String(err));
+          stop("Error");
+        }
+      }
+
+      function stop(label = "Idle") {
+        running = false;
+        toggleBtn.textContent = "Start Mic Stream";
+        toggleBtn.classList.remove("stop");
+        setStatus(label === "Error" ? "err" : "idle", label);
+        try { if (workletNode) workletNode.disconnect(); } catch (_) {}
+        try { if (scriptNode) scriptNode.disconnect(); } catch (_) {}
+        try { if (sourceNode) sourceNode.disconnect(); } catch (_) {}
+        try { if (audioCtx) audioCtx.close(); } catch (_) {}
+        try { if (mediaStream) mediaStream.getTracks().forEach((t) => t.stop()); } catch (_) {}
+        try { if (ws && ws.readyState === WebSocket.OPEN) ws.close(); } catch (_) {}
+        workletNode = scriptNode = sourceNode = audioCtx = mediaStream = ws = null;
+      }
+
+      toggleBtn.addEventListener("click", () => (running ? stop() : start()));
+      resetBtn.addEventListener("click", () => {
+        if (ws && ws.readyState === WebSocket.OPEN) ws.send(JSON.stringify({ type: "reset" }));
+      });
+      smoothChk.addEventListener("change", sendConfig);
+      flatsChk.addEventListener("change", sendConfig);
+      threshRng.addEventListener("input", () => {
+        threshVal.textContent = parseFloat(threshRng.value).toFixed(2);
+        sendConfig();
+      });
+
+      // Probe /health on load
+      fetch("/health")
+        .then((r) => r.ok ? r.json() : null)
+        .then((d) => {
+          if (d && d.gpu_name) {
+            setStatus("idle", `Ready • ${d.gpu_name} (${d.model_mode})`);
+          }
+        })
+        .catch(() => {});
+    })();
+  </script>
+</body>
+</html>

@@ -246,6 +246,13 @@
             if (playStyle === 'block') {
               if (this.verifiedBlockKey === confirmed.key) {
                 blockOk = true;
+              } else if (typeof frame.gpuOnsetSpreadMs === 'number') {
+                blockOk = frame.gpuOnsetSpreadMs <= TIMING_DEFAULTS.BLOCK_WINDOW_MS;
+                if (blockOk) {
+                  this.verifiedBlockKey = confirmed.key;
+                } else {
+                  this.blockSyncState = 'rejected';
+                }
               } else {
                 const sync = checkBlockSynchrony(
                   this.onsetTracker,
