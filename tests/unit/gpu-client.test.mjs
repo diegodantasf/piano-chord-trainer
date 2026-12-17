@@ -97,6 +97,129 @@ describe('GpuChordClient helpers', () => {
     }
   });
 
+  it('preserves sample count, pitch accuracy, continuity, and chunk invariance in 128-sample StreamingDownsampler', () => {
+    const { StreamingDownsampler } = GpuChordClient;
+    assert.equal(typeof StreamingDownsampler, 'function');
+
+    const concatChunks = (chunks) => {
+      let total = 0;
+      for (const c of chunks) total += c.length;
+      const out = new Int16Array(total);
+      let off = 0;
+      for (const c of chunks) {
+        out.set(c, off);
+        off += c.length;
+      }
+      return out;
+    };
+
+    const goertzelMag = (samples, startIdx, endIdx, targetHz, sr) => {
+      const omega = (2 * Math.PI * targetHz) / sr;
+      const coeff = 2 * Math.cos(omega);
+      let q1 = 0;
+      let q2 = 0;
+      for (let i = startIdx; i < endIdx; i++) {
+        const q0 = coeff * q1 - q2 + samples[i];
+        q2 = q1;
+        q1 = q0;
+      }
+      return Math.sqrt(Math.max(0, q1 * q1 + q2 * q2 - q1 * q2 * coeff));
+    };
+
+    for (const inSr of [48000, 44100]) {
+      const signal = new Float32Array(inSr);
+      for (let i = 0; i < inSr; i++) {
+        signal[i] = 0.6 * Math.sin((2 * Math.PI * 440.0 * i) / inSr);
+      }
+
+      const streamRs = new StreamingDownsampler(inSr, 16000);
+      const chunks = [];
+      for (let off = 0; off < inSr; off += 128) {
+        chunks.push(streamRs.process(signal.subarray(off, Math.min(inSr, off + 128))));
+      }
+      const streamed = concatChunks(chunks);
+
+      // Zero dropped cycles across 1.0s (only small FIR lookahead tail buffered)
+      assert.ok(
+        Math.abs(streamed.length - 16000) <= 4,
+        `[${inSr}] Expected ~16000 samples, got ${streamed.length}`
+      );
+
+      // Bit-for-bit chunk invariance vs contiguous processing
+      const batchRs = new StreamingDownsampler(inSr, 16000);
+      const batched = batchRs.process(signal);
+      assert.deepEqual(streamed, batched, `[${inSr}] 128-sample chunks diverged from batch output`);
+
+      // DFT/Goertzel peak must sit at 440.0 Hz (+-1 Hz), not pitch-shifted to ~447 Hz
+      let bestHz = 0;
+      let bestMag = -1;
+      for (let f = 430.0; f <= 455.0; f += 0.25) {
+        const mag = goertzelMag(streamed, 200, streamed.length, f, 16000);
+        if (mag > bestMag) {
+          bestMag = mag;
+          bestHz = f;
+        }
+      }
+      assert.ok(
+        Math.abs(bestHz - 440.0) <= 1.0,
+        `[${inSr}] Expected 440 Hz peak, got ${bestHz} Hz`
+      );
+      const mag447 = goertzelMag(streamed, 200, streamed.length, 447.0, 16000);
+      assert.ok(
+        bestMag > mag447 * 4,
+        `[${inSr}] Expected strong peak at 440 Hz vs 447 Hz (${bestMag} vs ${mag447})`
+      );
+
+      // Zero 381 Hz chunk-boundary click spike (check |diff| by index mod 42)
+      const diffs = [];
+      for (let i = 200; i < streamed.length - 1; i++) {
+        diffs.push(Math.abs(streamed[i + 1] - streamed[i]));
+      }
+      const modMeans = [];
+      for (let phase = 0; phase < 42; phase++) {
+        let sum = 0;
+        let cnt = 0;
+        for (let i = phase; i < diffs.length; i += 42) {
+          sum += diffs[i];
+          cnt++;
+        }
+        modMeans.push(sum / cnt);
+      }
+      const sorted = [...modMeans].sort((a, b) => a - b);
+      const medianDiff = sorted[Math.floor(sorted.length / 2)];
+      const maxDiff = sorted[sorted.length - 1];
+      assert.ok(
+        maxDiff <= medianDiff * 1.05,
+        `[${inSr}] Chunk boundary spike detected: max=${maxDiff.toFixed(1)} vs median=${medianDiff.toFixed(1)}`
+      );
+    }
+
+    // Verify 14 kHz anti-aliasing in 128-sample streaming chunks
+    const s1k = new Float32Array(4800);
+    const s14k = new Float32Array(4800);
+    for (let i = 0; i < 4800; i++) {
+      s1k[i] = 0.8 * Math.sin((2 * Math.PI * 1000 * i) / 48000);
+      s14k[i] = 0.8 * Math.sin((2 * Math.PI * 14000 * i) / 48000);
+    }
+    const rs1 = new StreamingDownsampler(48000, 16000);
+    const rs14 = new StreamingDownsampler(48000, 16000);
+    const o1 = [];
+    const o14 = [];
+    for (let off = 0; off < 4800; off += 128) {
+      o1.push(rs1.process(s1k.subarray(off, Math.min(4800, off + 128))));
+      o14.push(rs14.process(s14k.subarray(off, Math.min(4800, off + 128))));
+    }
+    const out1k = concatChunks(o1);
+    const out14k = concatChunks(o14);
+    const peak = (arr) => {
+      let m = 0;
+      for (let i = 20; i < arr.length - 20; i++) m = Math.max(m, Math.abs(arr[i]));
+      return m;
+    };
+    assert.ok(peak(out1k) > 22000);
+    assert.ok(peak(out14k) < peak(out1k) * 0.25);
+  });
+
   it('adapts Cmaj7, G/B, Fmaj9->Fmaj7, N, and single-note messages for PracticeSession', () => {
     const cmaj7 = adaptGpuMessageToSessionFrame({
       chord: 'Cmaj7',

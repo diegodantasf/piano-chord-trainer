@@ -381,28 +381,92 @@
         errBanner.style.display = "block";
       }
 
-      function downsampleToInt16(floatArr, inSr, outSr) {
-        if (inSr === outSr) {
-          const out = new Int16Array(floatArr.length);
-          for (let i = 0; i < floatArr.length; i++) {
-            const s = Math.max(-1, Math.min(1, floatArr[i]));
-            out[i] = s < 0 ? s * 32768 : s * 32767;
+      function buildHannLowPassTaps(inSr, outSr) {
+        const radius = 3;
+        const fc = Math.min(0.45 * outSr, 7200) / inSr;
+        const taps = new Float64Array(radius * 2 + 1);
+        let sum = 0;
+        for (let k = -radius; k <= radius; k++) {
+          const ideal = k === 0 ? 2 * fc : Math.sin(2 * Math.PI * fc * k) / (Math.PI * k);
+          const hann = 0.5 * (1 + Math.cos((Math.PI * k) / (radius + 1)));
+          const w = ideal * hann;
+          taps[k + radius] = w;
+          sum += w;
+        }
+        if (sum !== 0) {
+          for (let i = 0; i < taps.length; i++) taps[i] /= sum;
+        }
+        return taps;
+      }
+
+      class StreamingDownsampler {
+        constructor(inSr, outSr) {
+          this.inSr = Number(inSr) || outSr;
+          this.outSr = Number(outSr) || 16000;
+          this.passthrough = !this.inSr || this.inSr === this.outSr;
+          this.ratio = this.passthrough ? 1 : this.inSr / this.outSr;
+          this.radius = 3;
+          this.taps = !this.passthrough && this.inSr > this.outSr
+            ? buildHannLowPassTaps(this.inSr, this.outSr)
+            : null;
+          this.pad = this.taps ? this.radius : 0;
+          this._buf = new Float32Array(this.pad);
+          this._pos = this.pad;
+        }
+
+        process(floatBlock) {
+          if (!floatBlock || floatBlock.length === 0) return new Int16Array(0);
+          if (this.passthrough) {
+            const out = new Int16Array(floatBlock.length);
+            for (let i = 0; i < floatBlock.length; i++) {
+              const s = Math.max(-1, Math.min(1, floatBlock[i]));
+              out[i] = s < 0 ? Math.round(s * 32768) : Math.round(s * 32767);
+            }
+            return out;
           }
-          return out;
+          const combined = new Float32Array(this._buf.length + floatBlock.length);
+          combined.set(this._buf, 0);
+          combined.set(floatBlock, this._buf.length);
+          const pad = this.pad;
+          const limit = combined.length - 1 - pad;
+          let pos = this._pos;
+          if (pos >= limit) {
+            this._buf = combined;
+            return new Int16Array(0);
+          }
+          const out = new Int16Array(Math.floor((limit - pos) / this.ratio) + 2);
+          let count = 0;
+          while (true) {
+            const idx0 = Math.floor(pos);
+            if (idx0 + 1 + pad >= combined.length) break;
+            const frac = pos - idx0;
+            let sample;
+            if (this.taps) {
+              let y0 = 0;
+              let y1 = 0;
+              for (let k = -this.radius; k <= this.radius; k++) {
+                y0 += combined[idx0 + k] * this.taps[k + this.radius];
+              }
+              if (frac > 1e-9) {
+                for (let k = -this.radius; k <= this.radius; k++) {
+                  y1 += combined[idx0 + 1 + k] * this.taps[k + this.radius];
+                }
+                sample = y0 * (1 - frac) + y1 * frac;
+              } else {
+                sample = y0;
+              }
+            } else {
+              sample = combined[idx0] * (1 - frac) + combined[idx0 + 1] * frac;
+            }
+            const s = Math.max(-1, Math.min(1, sample));
+            out[count++] = s < 0 ? Math.round(s * 32768) : Math.round(s * 32767);
+            pos += this.ratio;
+          }
+          const keepFrom = Math.max(0, Math.floor(pos) - pad);
+          this._buf = combined.slice(keepFrom);
+          this._pos = pos - keepFrom;
+          return count === out.length ? out : out.subarray(0, count);
         }
-        const ratio = inSr / outSr;
-        const outLen = Math.floor(floatArr.length / ratio);
-        const out = new Int16Array(outLen);
-        for (let i = 0; i < outLen; i++) {
-          const start = Math.floor(i * ratio);
-          const end = Math.min(floatArr.length, Math.floor((i + 1) * ratio));
-          let sum = 0;
-          for (let j = start; j < end; j++) sum += floatArr[j];
-          const avg = sum / Math.max(1, end - start);
-          const s = Math.max(-1, Math.min(1, avg));
-          out[i] = s < 0 ? s * 32768 : s * 32767;
-        }
-        return out;
       }
 
       function updateUI(msg) {
@@ -476,6 +540,8 @@
           const params = new URLSearchParams({
             sr: String(TARGET_SR),
             format: "int16",
+            hop_ms: "100",
+            tail_ms: "80",
             smooth: String(smoothChk.checked),
             note_threshold: threshRng.value,
           });
@@ -503,11 +569,12 @@
 
           sourceNode = audioCtx.createMediaStreamSource(mediaStream);
           let pending = [];
-          const chunkOutSamples = 1600; // 100 ms @ 16 kHz
+          const chunkOutSamples = 800; // 50 ms @ 16 kHz
+          const resampler = new StreamingDownsampler(audioCtx.sampleRate, TARGET_SR);
 
           const handleFloatBlock = (inputFloat) => {
             if (!ws || ws.readyState !== WebSocket.OPEN) return;
-            const pcm16 = downsampleToInt16(inputFloat, audioCtx.sampleRate, TARGET_SR);
+            const pcm16 = resampler.process(inputFloat);
             for (let i = 0; i < pcm16.length; i++) pending.push(pcm16[i]);
             while (pending.length >= chunkOutSamples) {
               const slice = new Int16Array(pending.splice(0, chunkOutSamples));

@@ -306,12 +306,17 @@
       const ctx = this.ctx;
       const chunkSamples = 800; // 50 ms @ 16 kHz
       const tapSource = this.pcmTapGain || this.micSource;
+      const resampler = GpuChordClient && GpuChordClient.StreamingDownsampler
+        ? new GpuChordClient.StreamingDownsampler(ctx.sampleRate, 16000)
+        : null;
 
       const handleBlock = (floatBlock) => {
         if (gen !== this._pcmTapGen || !this._pcmTapCb) return;
-        const pcm16 = GpuChordClient
-          ? GpuChordClient.downsampleFloatToInt16(floatBlock, ctx.sampleRate, 16000)
-          : new Int16Array(0);
+        const pcm16 = resampler
+          ? resampler.process(floatBlock)
+          : (GpuChordClient
+            ? GpuChordClient.downsampleFloatToInt16(floatBlock, ctx.sampleRate, 16000)
+            : new Int16Array(0));
         this._pushPcmRing(pcm16);
         for (let i = 0; i < pcm16.length; i++) this._pcmPending.push(pcm16[i]);
         while (this._pcmPending.length >= chunkSamples) {

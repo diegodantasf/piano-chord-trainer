@@ -119,6 +119,92 @@
     return out;
   }
 
+  function _firAt(arr, centerIdx, taps, radius) {
+    let acc = 0;
+    for (let k = -radius; k <= radius; k++) {
+      acc += arr[centerIdx + k] * taps[k + radius];
+    }
+    return acc;
+  }
+
+  class StreamingDownsampler {
+    constructor(inSr, outSr = 16000) {
+      this.inSr = Number(inSr) || outSr;
+      this.outSr = Number(outSr) || 16000;
+      this.passthrough = !this.inSr || this.inSr === this.outSr;
+      this.ratio = this.passthrough ? 1 : this.inSr / this.outSr;
+      this.radius = 3;
+      this.taps = !this.passthrough && this.inSr > this.outSr
+        ? _buildHannLowPassTaps(this.inSr, this.outSr)
+        : null;
+      this.pad = this.taps ? this.radius : 0;
+      this._buf = new Float32Array(this.pad);
+      this._pos = this.pad;
+    }
+
+    reset() {
+      this._buf = new Float32Array(this.pad);
+      this._pos = this.pad;
+    }
+
+    process(floatBlock) {
+      if (!floatBlock || floatBlock.length === 0) return new Int16Array(0);
+      if (this.passthrough) {
+        const out = new Int16Array(floatBlock.length);
+        for (let i = 0; i < floatBlock.length; i++) {
+          const s = Math.max(-1, Math.min(1, floatBlock[i]));
+          out[i] = s < 0 ? Math.round(s * 32768) : Math.round(s * 32767);
+        }
+        return out;
+      }
+
+      const combined = new Float32Array(this._buf.length + floatBlock.length);
+      combined.set(this._buf, 0);
+      combined.set(floatBlock, this._buf.length);
+
+      const pad = this.pad;
+      const limit = combined.length - 1 - pad;
+      let pos = this._pos;
+      if (pos >= limit) {
+        this._buf = combined;
+        return new Int16Array(0);
+      }
+
+      const maxOut = Math.floor((limit - pos) / this.ratio) + 2;
+      const out = new Int16Array(maxOut);
+      let count = 0;
+      const taps = this.taps;
+      const radius = this.radius;
+      const ratio = this.ratio;
+
+      while (true) {
+        const idx0 = Math.floor(pos);
+        if (idx0 + 1 + pad >= combined.length) break;
+        const frac = pos - idx0;
+        let sample;
+        if (taps) {
+          const y0 = _firAt(combined, idx0, taps, radius);
+          if (frac > 1e-9) {
+            const y1 = _firAt(combined, idx0 + 1, taps, radius);
+            sample = y0 * (1 - frac) + y1 * frac;
+          } else {
+            sample = y0;
+          }
+        } else {
+          sample = combined[idx0] * (1 - frac) + combined[idx0 + 1] * frac;
+        }
+        const s = Math.max(-1, Math.min(1, sample));
+        out[count++] = s < 0 ? Math.round(s * 32768) : Math.round(s * 32767);
+        pos += ratio;
+      }
+
+      const keepFrom = Math.max(0, Math.floor(pos) - pad);
+      this._buf = combined.slice(keepFrom);
+      this._pos = pos - keepFrom;
+      return count === out.length ? out : out.subarray(0, count);
+    }
+  }
+
   function adaptGpuMessageToSessionFrame(msg, rms, catalog) {
     const safeRms = typeof rms === 'number' && Number.isFinite(rms) ? rms : 0;
     const chroma = new Float32Array(12);
@@ -472,6 +558,7 @@
   GpuChordClient.getDefaultGpuServerUrl = getDefaultGpuServerUrl;
   GpuChordClient.deriveHttpUrls = deriveHttpUrls;
   GpuChordClient.downsampleFloatToInt16 = downsampleFloatToInt16;
+  GpuChordClient.StreamingDownsampler = StreamingDownsampler;
   GpuChordClient.adaptGpuMessageToSessionFrame = adaptGpuMessageToSessionFrame;
 
   if (typeof module !== 'undefined' && module.exports) {
