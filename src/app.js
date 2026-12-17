@@ -45,7 +45,7 @@
       'toggleAudioBtn', 'toggleAudioText', 'settingsToggleBtn', 'settingsPanel',
       'closeSettingsBtn', 'prefsBody',
       'micAlertBanner', 'micAlertTitle', 'micAlertBody', 'dismissMicAlert', 'switchSynthFromAlert',
-      'modeMicBtn', 'modeSynthBtn', 'pianoProfileSelect', 'playStyleSelect',
+      'modeMicBtn', 'modeSynthBtn', 'pianoProfileSelect', 'playStyleSelect', 'detectionRangeSelect',
       'customSeqForm', 'customSeqInput', 'parseErrorMsg', 'loopToggle',
       'metroToggleBtn', 'metroBeatDot', 'bpmSelect',
       'holdTimeRange', 'holdTimeReadout', 'micGainRange', 'micGainReadout',
@@ -96,6 +96,7 @@
       this.prefs = {
         pianoProfile: 'default',
         playStyle: 'block',
+        detectionRange: 'center',
         holdTimeMs: 300,
         micGain: 1.0,
         gateRms: 0.014,
@@ -175,6 +176,7 @@
         const saved = JSON.parse(raw);
         if (saved.pianoProfile && PIANO_PROFILES[saved.pianoProfile]) this.prefs.pianoProfile = saved.pianoProfile;
         if (saved.playStyle === 'block' || saved.playStyle === 'free') this.prefs.playStyle = saved.playStyle;
+        if (saved.detectionRange === 'center' || saved.detectionRange === 'full') this.prefs.detectionRange = saved.detectionRange;
         this.prefs.holdTimeMs = clampPref(saved.holdTimeMs, 150, 750, this.prefs.holdTimeMs);
         this.prefs.micGain = clampPref(saved.micGain, 0.5, 6.0, this.prefs.micGain);
         this.prefs.gateRms = clampPref(saved.gateRms, 0.004, 0.06, this.prefs.gateRms);
@@ -215,6 +217,12 @@
       return this.mode === 'synth' ? 0.004 : this.prefs.gateRms;
     }
 
+    getDetectionMidiRange() {
+      return this.prefs.detectionRange === 'full'
+        ? { minMidi: 21, maxMidi: 108 }
+        : { minMidi: GpuChordClient.CENTER_MIDI_MIN, maxMidi: GpuChordClient.CENTER_MIDI_MAX };
+    }
+
     updateGateMarker() {
       this.el.levelGateMarker.style.left = Math.min(98, (this.getActiveGate() / 0.12) * 100).toFixed(1) + '%';
     }
@@ -230,6 +238,7 @@
       const p = this.prefs;
       this.el.pianoProfileSelect.value = p.pianoProfile;
       this.el.playStyleSelect.value = p.playStyle;
+      if (this.el.detectionRangeSelect) this.el.detectionRangeSelect.value = p.detectionRange;
       this.el.holdTimeRange.value = String(p.holdTimeMs);
       this.el.holdTimeReadout.textContent = `${p.holdTimeMs} ms`;
       updateSliderFill(this.el.holdTimeRange);
@@ -439,7 +448,7 @@
         this.gpuClient.disconnect();
         return;
       }
-      this.gpuClient.connect(this.prefs.gpuServerUrl, this.prefs.gpuToken);
+      this.gpuClient.connect(this.prefs.gpuServerUrl, this.prefs.gpuToken, this.getDetectionMidiRange());
     }
 
     updateAudioUI() {
@@ -637,6 +646,7 @@
           micPreviewMuted,
         };
 
+        const { minMidi, maxMidi } = this.getDetectionMidiRange();
         this._lastDetectionSource = 'local';
         if (
           this.mode === 'mic' &&
@@ -661,11 +671,16 @@
               audioFrame.fftSize,
               this.prefs.a4Hz,
               this.prefs.pianoProfile,
-              audioFrame.timeBuf ? { timeBuf: audioFrame.timeBuf } : null
+              { ...(audioFrame.timeBuf ? { timeBuf: audioFrame.timeBuf } : {}), minMidi, maxMidi }
             );
             localDetection = detectChordFromChroma(localChroma, this.prefs.pianoProfile);
           }
-          const fused = GpuChordClient.fuseGpuAndLocalFrame(adapted, localChroma, localDetection);
+          const fused = GpuChordClient.fuseGpuAndLocalFrame(
+            adapted,
+            localChroma,
+            localDetection,
+            { minMidi, maxMidi }
+          );
           this._lastDetectionSource = fused.source;
           frameInput = {
             ...frameInput,
@@ -678,7 +693,7 @@
         }
 
         const completedTarget = this.session.currentTarget;
-        const snap = this.session.processFrame(frameInput, this.prefs);
+        const snap = this.session.processFrame(frameInput, { ...this.prefs, minMidi, maxMidi });
 
         if (snap.advanceEvent) {
           this.handleAdvanceEvent(snap.advanceEvent);
@@ -702,6 +717,7 @@
           : 0,
         detection_engine: this.prefs.detectionEngine,
         detection_source: this._lastDetectionSource || (this.prefs.detectionEngine === 'gpu' ? 'gpu' : 'local'),
+        detection_range: this.prefs.detectionRange,
         play_style: this.prefs.playStyle,
         piano_profile: this.prefs.pianoProfile,
       };
@@ -896,6 +912,15 @@
         this.savePreferences();
         this.renderLiveViews();
       });
+
+      if (el.detectionRangeSelect) {
+        el.detectionRangeSelect.addEventListener('change', () => {
+          this.prefs.detectionRange = el.detectionRangeSelect.value === 'full' ? 'full' : 'center';
+          this.savePreferences();
+          const { minMidi, maxMidi } = this.getDetectionMidiRange();
+          this.gpuClient.sendConfig({ min_midi: minMidi, max_midi: maxMidi });
+        });
+      }
 
       el.holdTimeRange.addEventListener('input', () => {
         this.prefs.holdTimeMs = Number(el.holdTimeRange.value);

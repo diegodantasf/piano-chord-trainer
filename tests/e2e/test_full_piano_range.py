@@ -33,9 +33,10 @@ class TestFullPianoRange(E2ETestCase):
             mon = attach_strict_monitors(page, self.origin)
             page.goto(self.base_url, wait_until="networkidle")
 
-            # Configure Yamaha CLP-845 profile + full-height custom sequence: Am -> C -> F -> G/B
+            # Configure Yamaha CLP-845 profile + full-range detection + custom sequence: Am -> C -> F -> G/B
             open_preferences(page, via_quick_pill=True)
             page.locator("#pianoProfileSelect").select_option("clp845")
+            page.locator("#detectionRangeSelect").select_option("full")
             page.locator("#customSeqInput").fill("Am C F G/B")
             page.locator("#loadCustomSeqBtn").tap()
             assert not page.locator("#parseErrorMsg").is_visible(), "Custom full-range sequence failed to parse"
@@ -146,6 +147,7 @@ class TestFullPianoRange(E2ETestCase):
             # - High F (F7-A7-C8, MIDI 101,105,108 > 76) triggers above-range extra folding for F (F4=65), A (A4=69), C (C5=72)
             open_preferences(page)
             page.locator("#pianoProfileSelect").select_option("clp845")
+            page.locator("#detectionRangeSelect").select_option("full")
             page.locator("#pianoRangeSelect").select_option("full")
             page.locator("#customSeqInput").fill("E")
             page.locator("#loadCustomSeqBtn").tap()

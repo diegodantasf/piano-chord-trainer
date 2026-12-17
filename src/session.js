@@ -159,6 +159,8 @@
         a4Hz = 440,
         strictness = 'exact',
         enforceSlash = true,
+        minMidi = null,
+        maxMidi = null,
       } = settings;
 
       this.rms = rms;
@@ -184,13 +186,17 @@
           }
         }
 
+        const extractOpts = {};
+        if (timeBuf) extractOpts.timeBuf = timeBuf;
+        if (typeof minMidi === 'number') extractOpts.minMidi = minMidi;
+        if (typeof maxMidi === 'number') extractOpts.maxMidi = maxMidi;
         chromaRes = frame.chromaRes || extractChroma(
           freqBuf,
           sampleRate,
           fftSize,
           a4Hz,
           pianoProfile,
-          timeBuf ? { timeBuf } : null
+          Object.keys(extractOpts).length > 0 ? extractOpts : null
         );
         updateOnsetTracker(
           this.onsetTracker,

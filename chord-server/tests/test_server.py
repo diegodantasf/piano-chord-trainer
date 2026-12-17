@@ -513,3 +513,74 @@ def test_generic_plugin_hooks(shared_engine: PianoModelEngine) -> None:
 
             ping = c.get("/plugin-ping").json()
             assert ping == {"http_count": 1, "ws_count": 1}
+
+
+# ---------------------------------------------------------------------------
+# 11. Center-piano MIDI range filtering (C3-E5 = 48..76)
+# ---------------------------------------------------------------------------
+def test_center_piano_midi_range_filtering(client: TestClient) -> None:
+    # Center triad (C4-E4-G4 = 60, 64, 67) decodes cleanly inside 48..76
+    c_mid = synthesize_chord_clip([60, 64, 67], duration_s=1.2)
+    r_mid = client.post(
+        "/analyze/chunk?format=int16&sr=16000&min_midi=48&max_midi=76",
+        content=_float_to_int16_bytes(c_mid),
+        headers={"Content-Type": "application/octet-stream"},
+    )
+    assert r_mid.status_code == 200
+    d_mid = r_mid.json()
+    assert d_mid["chord"] == "C"
+    assert d_mid["confidence"] >= 0.90
+
+    # Low sub-C3 chord (C2-E2-G2 = 36, 40, 43) is excluded -> 'N'
+    c_low = synthesize_chord_clip([36, 40, 43], duration_s=1.2)
+    r_low = client.post(
+        "/analyze/chunk?format=int16&sr=16000&min_midi=48&max_midi=76",
+        content=_float_to_int16_bytes(c_low),
+        headers={"Content-Type": "application/octet-stream"},
+    )
+    assert r_low.status_code == 200
+    assert r_low.json()["chord"] == "N"
+
+    # High above-E5 chord (C6-E6-G6 = 84, 88, 91) is excluded -> 'N'
+    c_high = synthesize_chord_clip([84, 88, 91], duration_s=1.2)
+    r_high = client.post(
+        "/analyze/chunk?format=int16&sr=16000&min_midi=48&max_midi=76",
+        content=_float_to_int16_bytes(c_high),
+        headers={"Content-Type": "application/octet-stream"},
+    )
+    assert r_high.status_code == 200
+    assert r_high.json()["chord"] == "N"
+
+    # Real piano A2 + A3-C4-E4: full mode includes A2 (45), center mode excludes < 48
+    am_with_a2 = synthesize_chord_clip([45, 57, 60, 64], duration_s=1.2)
+    r_full = client.post(
+        "/analyze/chunk?format=int16&sr=16000&min_midi=21&max_midi=108",
+        content=_float_to_int16_bytes(am_with_a2),
+        headers={"Content-Type": "application/octet-stream"},
+    )
+    assert r_full.status_code == 200
+    assert 45 in r_full.json()["active_midis"]
+
+    r_center = client.post(
+        "/analyze/chunk?format=int16&sr=16000&min_midi=48&max_midi=76",
+        content=_float_to_int16_bytes(am_with_a2),
+        headers={"Content-Type": "application/octet-stream"},
+    )
+    assert r_center.status_code == 200
+    d_am = r_center.json()
+    assert d_am["chord"] in ("Am", "Am/C")
+    assert all(48 <= m <= 76 for m in d_am["active_midis"]), (
+        f"Expected all active_midis within 48..76, got {d_am['active_midis']}"
+    )
+
+    # Center Am + sub-C3 D2 rumble (73.4 Hz) stays 'Am' in center mode (never 'Am/D')
+    t = np.arange(int(1.2 * SAMPLE_RATE), dtype=np.float32) / SAMPLE_RATE
+    rumble = 0.25 * np.sin(2.0 * np.pi * 73.42 * t).astype(np.float32)
+    am_rumble = np.clip(synthesize_chord_clip([57, 60, 64], duration_s=1.2) + rumble, -0.95, 0.95)
+    r_rum = client.post(
+        "/analyze/chunk?format=int16&sr=16000&min_midi=48&max_midi=76",
+        content=_float_to_int16_bytes(am_rumble),
+        headers={"Content-Type": "application/octet-stream"},
+    )
+    assert r_rum.status_code == 200
+    assert r_rum.json()["chord"] == "Am"

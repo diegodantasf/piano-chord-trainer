@@ -75,7 +75,7 @@ describe('GpuChordClient helpers', () => {
     assert.ok(peak(out14k) < peak(out1k) * 0.25, `Expected 14 kHz attenuated, got ${peak(out14k)} vs ${peak(out1k)}`);
   });
 
-  it('builds tuned WS URL params and sends generic lifecycle events', () => {
+  it('builds tuned WS URL params and sends generic lifecycle and config events', () => {
     const client = new GpuChordClient();
     const built = new URL(client._buildWsUrl('wss://192.168.18.5:8765/ws/stream', 'tok'));
     assert.equal(built.searchParams.get('sr'), '16000');
@@ -84,8 +84,14 @@ describe('GpuChordClient helpers', () => {
     assert.equal(built.searchParams.get('hop_ms'), '80');
     assert.equal(built.searchParams.get('tail_ms'), '100');
     assert.equal(built.searchParams.get('edge_skip_ms'), '20');
+    assert.equal(built.searchParams.get('min_midi'), '48');
+    assert.equal(built.searchParams.get('max_midi'), '76');
     assert.equal(built.searchParams.get('smooth'), 'false');
     assert.equal(built.searchParams.get('token'), 'tok');
+
+    const fullBuilt = new URL(client._buildWsUrl('wss://192.168.18.5:8765/ws/stream', '', 21, 108));
+    assert.equal(fullBuilt.searchParams.get('min_midi'), '21');
+    assert.equal(fullBuilt.searchParams.get('max_midi'), '108');
 
     const sent = [];
     const origWs = globalThis.WebSocket;
@@ -94,6 +100,10 @@ describe('GpuChordClient helpers', () => {
       client.ws = { readyState: 1, send: (msg) => sent.push(JSON.parse(msg)) };
       assert.equal(client.sendEvent('chord_confirmed', { target_chord: 'Cmaj7' }), true);
       assert.deepEqual(sent[0], { target_chord: 'Cmaj7', type: 'chord_confirmed' });
+      assert.equal(client.sendConfig({ min_midi: 21, max_midi: 108 }), true);
+      assert.deepEqual(sent[1], { min_midi: 21, max_midi: 108, type: 'config' });
+      assert.equal(client.minMidi, 21);
+      assert.equal(client.maxMidi, 108);
     } finally {
       globalThis.WebSocket = origWs;
     }
@@ -421,18 +431,33 @@ describe('PracticeSession driven by adapted GPU frames', () => {
     assert.equal(r1.confirmMsOverride, 100);
     assert.equal(r1.isGpuConfident, true);
 
-    // 2) Weak/empty GPU + high-register FFT (MIDI >= 72, conf >= 0.52) -> fft_high_rescue
+    // 2a) Weak/empty GPU + high-register FFT in FULL mode (maxMidi=108) -> fft_high_rescue
     const gpuEmpty = {
       chromaRes: { lowestBassMidi: -1 },
       detection: makeDet(null, 0),
       gpuOnsetSpreadMs: null,
     };
-    const r2 = fuseGpuAndLocalFrame(gpuEmpty, { lowestBassMidi: 72 }, makeDet(cChord, 0.78));
-    assert.equal(r2.source, 'fft_high_rescue');
-    assert.equal(r2.detection.best.chord.key, '0:');
-    assert.equal(r2.gpuOnsetSpreadMs, null);
-    assert.equal(r2.confirmMsOverride, null);
-    assert.equal(r2.isGpuConfident, false);
+    const r2Full = fuseGpuAndLocalFrame(
+      gpuEmpty,
+      { lowestBassMidi: 72 },
+      makeDet(cChord, 0.78),
+      { minMidi: 21, maxMidi: 108 }
+    );
+    assert.equal(r2Full.source, 'fft_high_rescue');
+    assert.equal(r2Full.detection.best.chord.key, '0:');
+    assert.equal(r2Full.gpuOnsetSpreadMs, null);
+    assert.equal(r2Full.confirmMsOverride, null);
+    assert.equal(r2Full.isGpuConfident, false);
+
+    // 2b) Weak/empty GPU + high-register FFT in CENTER mode (maxMidi=76) -> excluded (stays GPU empty)
+    const r2Center = fuseGpuAndLocalFrame(
+      gpuEmpty,
+      { lowestBassMidi: 72 },
+      makeDet(cChord, 0.78),
+      { minMidi: 48, maxMidi: 76 }
+    );
+    assert.equal(r2Center.source, 'gpu');
+    assert.equal(r2Center.detection.best, null);
 
     // 3) Weak/empty GPU + low-register FFT (MIDI 48 < 72) does NOT override GPU
     const r3 = fuseGpuAndLocalFrame(gpuEmpty, { lowestBassMidi: 48 }, makeDet(cChord, 0.90));
@@ -495,5 +520,31 @@ describe('PracticeSession driven by adapted GPU frames', () => {
       }, settings);
     }
     assert.equal(snapAt100.isConfirmedLive, true, 'Expected confirmation by 100 ms under confirmMsOverride=100');
+  });
+
+  it('excludes sub-C3 and above-E5 notes in ChordDSP.foldChromaAndBass when center range [48, 76] is set', () => {
+    const cleanAmp = new Float32Array(109);
+    // Out-of-range low D2 (38) + high A5 (81) + center C4-E4-G4 (60, 64, 67)
+    cleanAmp[38] = 0.90;
+    cleanAmp[60] = 0.80;
+    cleanAmp[64] = 0.75;
+    cleanAmp[67] = 0.78;
+    cleanAmp[81] = 0.85;
+
+    const centered = ChordDSP.foldChromaAndBass(cleanAmp, -18, 'default', null, { minMidi: 48, maxMidi: 76 });
+    assert.equal(centered.lowestBassMidi, 60);
+    assert.equal(centered.lowestBassPc, 0);
+    assert.deepEqual([...centered.activeMidis], [60, 64, 67]);
+    const centerDet = ChordDSP.detectChordFromChroma(centered, 'default');
+    assert.equal(centerDet.best.chord.key, '0:');
+
+    // Pure out-of-range notes produce zero chroma energy inside center range [48, 76]
+    const outsideOnly = new Float32Array(109);
+    outsideOnly[36] = 0.90; // C2
+    outsideOnly[40] = 0.85; // E2
+    outsideOnly[84] = 0.90; // C6
+    const emptyCenter = ChordDSP.foldChromaAndBass(outsideOnly, -18, 'default', null, { minMidi: 48, maxMidi: 76 });
+    assert.equal(emptyCenter.lowestBassMidi, -1);
+    assert.equal(emptyCenter.activeMidis.size, 0);
   });
 });

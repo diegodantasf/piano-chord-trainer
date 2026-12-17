@@ -142,6 +142,7 @@
     }
     .key-white.active { background: #58a6ff; }
     .key-white.bass { background: #3fb950; }
+    .key-white.dim { background: #b2bac2; opacity: 0.45; }
     .key-black {
       position: absolute;
       top: 0;
@@ -154,6 +155,7 @@
     }
     .key-black.active { background: #1f6feb; }
     .key-black.bass { background: #238636; }
+    .key-black.dim { opacity: 0.45; }
 
     .controls {
       display: flex;
@@ -279,6 +281,10 @@
 
     <div class="grid-toggles">
       <label class="ctrl">
+        <span>Center (C3–E5)</span>
+        <input id="centerChk" type="checkbox" checked />
+      </label>
+      <label class="ctrl">
         <span>Smooth</span>
         <input id="smoothChk" type="checkbox" checked />
       </label>
@@ -325,6 +331,7 @@
       const pianoEl = el("piano");
       const toggleBtn = el("toggleBtn");
       const resetBtn = el("resetBtn");
+      const centerChk = el("centerChk");
       const smoothChk = el("smoothChk");
       const flatsChk = el("flatsChk");
       const threshRng = el("threshRng");
@@ -509,13 +516,24 @@
         rmsFill.style.width = `${meterPct}%`;
       }
 
+      function applyPianoFocusDimming() {
+        const focusCenter = centerChk.checked;
+        for (const [m, node] of keyNodes.entries()) {
+          node.classList.toggle("dim", focusCenter && (m < 48 || m > 76));
+        }
+      }
+      applyPianoFocusDimming();
+
       function sendConfig() {
+        applyPianoFocusDimming();
         if (ws && ws.readyState === WebSocket.OPEN) {
           ws.send(JSON.stringify({
             type: "config",
             smooth: smoothChk.checked,
             prefer_flats: flatsChk.checked ? true : null,
             note_threshold: parseFloat(threshRng.value),
+            min_midi: centerChk.checked ? 48 : 21,
+            max_midi: centerChk.checked ? 76 : 108,
           }));
         }
       }
@@ -546,6 +564,8 @@
             edge_skip_ms: "20",
             smooth: String(smoothChk.checked),
             note_threshold: threshRng.value,
+            min_midi: centerChk.checked ? "48" : "21",
+            max_midi: centerChk.checked ? "76" : "108",
           });
           if (flatsChk.checked) params.set("prefer_flats", "true");
           const tok = tokenInp.value.trim();
@@ -642,6 +662,7 @@
       resetBtn.addEventListener("click", () => {
         if (ws && ws.readyState === WebSocket.OPEN) ws.send(JSON.stringify({ type: "reset" }));
       });
+      centerChk.addEventListener("change", sendConfig);
       smoothChk.addEventListener("change", sendConfig);
       flatsChk.addEventListener("change", sendConfig);
       threshRng.addEventListener("input", () => {

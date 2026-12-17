@@ -9,6 +9,8 @@ import numpy as np
 
 from .piano_model import BEGIN_MIDI, FRAMES_PER_SECOND, InferenceResult
 
+END_MIDI = BEGIN_MIDI + 87
+
 
 PIANO_NOTE_NAMES = ("C", "C#", "D", "Eb", "E", "F", "F#", "G", "Ab", "A", "Bb", "B")
 SHARP_NOTE_NAMES = ("C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B")
@@ -133,6 +135,8 @@ class ChordDecoder:
         pedal_threshold: float = 0.45,
         tail_ms: float = 100.0,
         edge_skip_ms: float = 20.0,
+        min_midi: int = BEGIN_MIDI,
+        max_midi: int = END_MIDI,
         fps: int = FRAMES_PER_SECOND,
     ) -> None:
         self.note_threshold = note_threshold
@@ -140,6 +144,8 @@ class ChordDecoder:
         self.pedal_threshold = pedal_threshold
         self.tail_ms = tail_ms
         self.edge_skip_ms = edge_skip_ms
+        self.min_midi = max(BEGIN_MIDI, min(END_MIDI, int(min_midi)))
+        self.max_midi = max(self.min_midi, min(END_MIDI, int(max_midi)))
         self.fps = fps
 
     def decode(
@@ -149,6 +155,8 @@ class ChordDecoder:
         edge_skip_ms: Optional[float] = None,
         note_threshold: Optional[float] = None,
         prefer_flats: Optional[bool] = None,
+        min_midi: Optional[int] = None,
+        max_midi: Optional[int] = None,
     ) -> ChordDecoding:
         """Decode the most recent active region of an InferenceResult into a chord."""
         frame_probs = result.frame_probs
@@ -159,6 +167,12 @@ class ChordDecoder:
         t_ms = self.tail_ms if tail_ms is None else tail_ms
         skip_ms = self.edge_skip_ms if edge_skip_ms is None else edge_skip_ms
         thr = self.note_threshold if note_threshold is None else note_threshold
+        lo_midi = self.min_midi if min_midi is None else max(BEGIN_MIDI, min(END_MIDI, int(min_midi)))
+        hi_midi = self.max_midi if max_midi is None else max(BEGIN_MIDI, min(END_MIDI, int(max_midi)))
+        if hi_midi < lo_midi:
+            lo_midi, hi_midi = hi_midi, lo_midi
+        lo_idx = max(0, min(87, lo_midi - BEGIN_MIDI))
+        hi_idx = max(lo_idx, min(87, hi_midi - BEGIN_MIDI))
 
         skip_frames = min(int(round(skip_ms * self.fps / 1000.0)), max(0, num_frames - 1))
         end_frame = num_frames - skip_frames
@@ -172,7 +186,7 @@ class ChordDecoder:
         peak_probs = tail_slice.max(axis=0)
         note_scores = 0.65 * mean_probs + 0.35 * peak_probs
 
-        active_indices = np.where(note_scores >= thr)[0]
+        active_indices = np.where(note_scores[lo_idx : hi_idx + 1] >= thr)[0] + lo_idx
         active_notes: list[ActiveNote] = []
         pc_strength = np.zeros(12, dtype=np.float32)
 

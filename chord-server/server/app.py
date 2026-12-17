@@ -91,6 +91,8 @@ def create_app(
         note_threshold=cfg.note_threshold,
         tail_ms=cfg.tail_ms,
         edge_skip_ms=cfg.edge_skip_ms,
+        min_midi=cfg.min_midi,
+        max_midi=cfg.max_midi,
     )
     app.state.gpu_lock = asyncio.Lock()
     app.state.total_inferences = 0
@@ -137,6 +139,8 @@ def create_app(
             "model_mode": "note_pedal" if eng.include_pedal else "note_only",
             "window_seconds": cfg.window_seconds,
             "hop_ms": cfg.hop_ms,
+            "min_midi": cfg.min_midi,
+            "max_midi": cfg.max_midi,
             "https": cfg.https,
             "total_inferences": n,
             "avg_infer_ms": avg_ms,
@@ -155,6 +159,8 @@ def create_app(
         tail_ms: Optional[float] = Query(default=None, ge=40.0, le=2000.0),
         edge_skip_ms: Optional[float] = Query(default=None, ge=0.0, le=200.0),
         prefer_flats: Optional[bool] = Query(default=None),
+        min_midi: Optional[int] = Query(default=None, ge=21, le=108),
+        max_midi: Optional[int] = Query(default=None, ge=21, le=108),
     ) -> JSONResponse:
         if file is not None:
             raw = await file.read()
@@ -196,6 +202,8 @@ def create_app(
             edge_skip_ms=edge_skip_ms,
             note_threshold=note_threshold,
             prefer_flats=prefer_flats,
+            min_midi=min_midi,
+            max_midi=max_midi,
         )
         return JSONResponse(
             content={
@@ -212,6 +220,8 @@ def create_app(
         hop_ms: int = Query(default=500, ge=50, le=5000),
         note_threshold: Optional[float] = Query(default=None, ge=0.05, le=0.95),
         prefer_flats: Optional[bool] = Query(default=None),
+        min_midi: Optional[int] = Query(default=None, ge=21, le=108),
+        max_midi: Optional[int] = Query(default=None, ge=21, le=108),
     ) -> JSONResponse:
         raw = await file.read()
         if not raw:
@@ -271,6 +281,8 @@ def create_app(
                 edge_skip_ms=cfg.edge_skip_ms,
                 note_threshold=note_threshold,
                 prefer_flats=prefer_flats,
+                min_midi=min_midi,
+                max_midi=max_midi,
             )
             frames.append(
                 {
@@ -382,6 +394,8 @@ def create_app(
         tail_ms: float = Query(default=cfg.tail_ms, ge=40.0, le=2000.0),
         edge_skip_ms: float = Query(default=cfg.edge_skip_ms, ge=0.0, le=200.0),
         prefer_flats: Optional[bool] = Query(default=None),
+        min_midi: int = Query(default=cfg.min_midi, ge=21, le=108),
+        max_midi: int = Query(default=cfg.max_midi, ge=21, le=108),
     ) -> None:
         await websocket.accept()
 
@@ -394,6 +408,8 @@ def create_app(
             "tail_ms": tail_ms,
             "edge_skip_ms": edge_skip_ms,
             "prefer_flats": prefer_flats,
+            "min_midi": min_midi,
+            "max_midi": max_midi,
         }
 
         buf = RollingAudioBuffer(int(round(window_s * SAMPLE_RATE)))
@@ -466,6 +482,8 @@ def create_app(
                 edge_skip_ms=state_params["edge_skip_ms"],
                 note_threshold=state_params["note_threshold"],
                 prefer_flats=state_params["prefer_flats"],
+                min_midi=state_params["min_midi"],
+                max_midi=state_params["max_midi"],
             )
             raw_chord = decoded.chord
             smoothed = (
@@ -515,6 +533,10 @@ def create_app(
                             state_params["edge_skip_ms"] = float(cmd["edge_skip_ms"])
                         if "prefer_flats" in cmd:
                             state_params["prefer_flats"] = cmd["prefer_flats"]
+                        if "min_midi" in cmd and cmd["min_midi"] is not None:
+                            state_params["min_midi"] = max(21, min(108, int(cmd["min_midi"])))
+                        if "max_midi" in cmd and cmd["max_midi"] is not None:
+                            state_params["max_midi"] = max(21, min(108, int(cmd["max_midi"])))
                         if "hop_ms" in cmd:
                             state_params["hop_samples"] = max(
                                 1, int(round(int(cmd["hop_ms"]) * SAMPLE_RATE / 1000.0))

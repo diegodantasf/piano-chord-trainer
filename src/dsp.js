@@ -429,10 +429,16 @@
   // ===========================================================================
   // 4. STAGE 4: REGISTER-BALANCED OCTAVE FOLDING, CHROMA & FULL-COMPASS BASS
   // ===========================================================================
-  function foldChromaAndBass(cleanAmp, maxDb, profileId = 'default', meta = null) {
+  function foldChromaAndBass(cleanAmp, maxDb, profileId = 'default', meta = null, opts = null) {
     const p = resolveProfile(profileId);
     const maxM = cleanAmp.length - 1;
     const foldMax = Math.min(p.foldMaxMidi, maxM);
+    const loMidi = (opts && typeof opts.minMidi === 'number')
+      ? Math.max(MIN_MIDI, Math.min(foldMax, Math.round(opts.minMidi)))
+      : MIN_MIDI;
+    const hiMidi = (opts && typeof opts.maxMidi === 'number')
+      ? Math.max(loMidi, Math.min(foldMax, Math.round(opts.maxMidi)))
+      : foldMax;
     const absScale = Math.pow(10, maxDb / 20);
     const noteEnergy = new Float32Array(maxM + 1);
     const rawPcEnergy = new Float32Array(12);
@@ -443,33 +449,35 @@
 
     // Context-aware register regime detection (scan full compass with zero gap at MIDI 73-78)
     let lowMidMax = 0;
-    for (let m = MIN_MIDI; m <= Math.min(78, foldMax); m++) {
+    for (let m = loMidi; m <= Math.min(78, hiMidi); m++) {
       if (cleanAmp[m] > lowMidMax) lowMidMax = cleanAmp[m];
     }
     let highMax = 0;
-    for (let m = 79; m <= foldMax; m++) {
-      if (cleanAmp[m] > highMax) highMax = cleanAmp[m];
+    if (hiMidi >= 79) {
+      for (let m = Math.max(79, loMidi); m <= hiMidi; m++) {
+        if (cleanAmp[m] > highMax) highMax = cleanAmp[m];
+      }
     }
     const globalCleanMax = Math.max(lowMidMax, highMax);
     const midBandsNonTonal = Boolean(bandStats && !bandStats[1].tonal && !bandStats[2].tonal);
-    const isPureHigh = highMax >= 0.25 && (
+    const isPureHigh = hiMidi >= 79 && highMax >= 0.25 && (
       lowMidMax < highMax * 0.35 ||
       (midBandsNonTonal && lowMidMax < highMax * 0.45)
     );
 
-    // Evaluate genuine upper-hand presence in wide two-hand voicings (B5..C8, MIDI 83..foldMax).
+    // Evaluate genuine upper-hand presence in wide two-hand voicings (B5..C8, MIDI 83..hiMidi).
     // Uses per-note Stage-3 survival and requires either:
     //   - >= 2 non-adjacent (>= 2 st apart) surviving notes >= 0.08 with maxClean >= 0.20, OR
     //   - >= 3 chord-spaced (>= 3 st apart) surviving notes >= 0.04 with maxClean >= 0.12 (RH triad tail)
     let genuineUpperHand = false;
     let upperHandGain = 1.0;
-    if (!isPureHigh && meta && globalCleanMax > 0.05 && foldMax >= 83) {
+    if (!isPureHigh && meta && globalCleanMax > 0.05 && hiMidi >= 83) {
       let maxCleanUpper = 0;
       let nonAdjCount = 0;
       let lastSurvMidi = -10;
       let triadSpacedCount = 0;
       let lastTriadMidi = -10;
-      for (let m = 83; m <= foldMax; m++) {
+      for (let m = Math.max(83, loMidi); m <= hiMidi; m++) {
         const c = cleanAmp[m];
         const r = rawNoteAmp ? rawNoteAmp[m] : c;
         if (c > maxCleanUpper) maxCleanUpper = c;
@@ -494,7 +502,7 @@
       }
     }
 
-    for (let m = MIN_MIDI; m <= foldMax; m++) {
+    for (let m = loMidi; m <= hiMidi; m++) {
       const a = cleanAmp[m];
       if (a <= p.minNoteAmp) continue;
 
@@ -528,7 +536,7 @@
 
     const pcMax = new Float32Array(12);
     const pcSum = new Float32Array(12);
-    for (let m = MIN_MIDI; m <= foldMax; m++) {
+    for (let m = loMidi; m <= hiMidi; m++) {
       const e = noteEnergy[m];
       if (e <= 0) continue;
       const pc = m % 12;
@@ -557,12 +565,12 @@
 
     // Two-pass full-compass lowest bass detection (A0..G4 primary, G#4..C8 pure-treble fallback)
     let maxLowMidE = 0;
-    const lowMidHi = Math.min(67, foldMax);
-    for (let m = MIN_MIDI; m <= lowMidHi; m++) {
+    const lowMidHi = Math.min(67, hiMidi);
+    for (let m = loMidi; m <= lowMidHi; m++) {
       if (noteEnergy[m] > maxLowMidE) maxLowMidE = noteEnergy[m];
     }
     let maxAllE = maxLowMidE;
-    for (let m = lowMidHi + 1; m <= foldMax; m++) {
+    for (let m = Math.max(lowMidHi + 1, loMidi); m <= hiMidi; m++) {
       if (noteEnergy[m] > maxAllE) maxAllE = noteEnergy[m];
     }
 
@@ -570,14 +578,14 @@
     let lowestBassMidi = -1;
     if (maxLowMidE >= maxAllE * 0.22 && maxLowMidE > 0.1) {
       const bassPeak = maxLowMidE;
-      for (let m = MIN_MIDI; m <= lowMidHi; m++) {
+      for (let m = loMidi; m <= lowMidHi; m++) {
         const threshRatio = m <= 44 ? p.lowBassThreshRatio : 0.35;
         const directOk = noteEnergy[m] >= bassPeak * threshRatio && (m > 44 || cleanAmp[m] >= 0.08);
         const combOk = Boolean(combFlags && combFlags[m] && noteEnergy[m] >= bassPeak * 0.18);
         const h2Confirmed = m <= 48
           && cleanAmp[m] >= 0.030
           && noteEnergy[m] >= bassPeak * 0.09
-          && (m + 12 <= foldMax)
+          && (m + 12 <= hiMidi)
           && noteEnergy[m + 12] >= bassPeak * 0.35;
         if (directOk || combOk || h2Confirmed) {
           lowestBassPc = m % 12;
@@ -586,7 +594,7 @@
         }
       }
     } else if (maxAllE > 0.1) {
-      for (let m = lowMidHi + 1; m <= foldMax; m++) {
+      for (let m = Math.max(lowMidHi + 1, loMidi); m <= hiMidi; m++) {
         if (noteEnergy[m] >= maxAllE * 0.35 && cleanAmp[m] >= highMax * 0.35) {
           lowestBassPc = m % 12;
           lowestBassMidi = m;
@@ -595,10 +603,10 @@
       }
     }
 
-    // Full 88-key active MIDI notes for confirmed piano keyboard highlight
+    // Active MIDI notes within [loMidi, hiMidi] for confirmed piano keyboard highlight
     const activeMidis = new Set();
     if (maxAllE > 0.1) {
-      for (let m = MIN_MIDI; m <= foldMax; m++) {
+      for (let m = loMidi; m <= hiMidi; m++) {
         if (noteEnergy[m] >= maxAllE * 0.32) activeMidis.add(m);
       }
     }
@@ -635,7 +643,7 @@
     }
 
     const cleanAmp = attenuateHarmonics(peaks.noteAmp, profileId, peaks);
-    const folded = foldChromaAndBass(cleanAmp, peaks.maxDb, profileId, peaks);
+    const folded = foldChromaAndBass(cleanAmp, peaks.maxDb, profileId, peaks, opts);
     folded.meanDb = peaks.meanDb;
     folded.crestDb = peaks.crestDb;
     folded.localCrestDb = peaks.localCrestDb;

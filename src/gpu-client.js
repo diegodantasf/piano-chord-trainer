@@ -2,6 +2,8 @@
   'use strict';
 
   const DEFAULT_GPU_WS_URL = 'wss://192.168.18.5:8765/ws/stream';
+  const CENTER_MIDI_MIN = 48; // C3
+  const CENTER_MIDI_MAX = 76; // E5
 
   const EXTENDED_QUALITY_MAP = {
     maj9: 'maj7',
@@ -301,12 +303,13 @@
     return { chromaRes, detection, gpuOnsetSpreadMs };
   }
 
-  function fuseGpuAndLocalFrame(gpuAdapted, localChroma, localDetection) {
+  function fuseGpuAndLocalFrame(gpuAdapted, localChroma, localDetection, opts = {}) {
     const gpuDet = gpuAdapted && gpuAdapted.detection;
     const gpuBest = gpuDet && gpuDet.best;
     const gpuConf = gpuDet && typeof gpuDet.confidence === 'number' ? gpuDet.confidence : 0;
     const gpuSpread = gpuAdapted ? gpuAdapted.gpuOnsetSpreadMs : null;
     const gpuChroma = gpuAdapted ? gpuAdapted.chromaRes : null;
+    const maxMidi = typeof opts.maxMidi === 'number' ? opts.maxMidi : CENTER_MIDI_MAX;
 
     if (gpuBest && gpuConf >= 0.50) {
       return {
@@ -332,7 +335,7 @@
       ? localChroma.lowestBassMidi
       : -1;
 
-    if (localValid && localConf >= 0.52 && localBassMidi >= 72) {
+    if (maxMidi > CENTER_MIDI_MAX && localValid && localConf >= 0.52 && localBassMidi >= 72) {
       return {
         chromaRes: localChroma,
         detection: localDetection,
@@ -377,6 +380,8 @@
 
       this.url = DEFAULT_GPU_WS_URL;
       this.token = '';
+      this.minMidi = CENTER_MIDI_MIN;
+      this.maxMidi = CENTER_MIDI_MAX;
       this.active = false;
       this.state = 'disconnected';
       this.ws = null;
@@ -397,7 +402,7 @@
       }
     }
 
-    _buildWsUrl(baseUrl, token) {
+    _buildWsUrl(baseUrl, token, minMidi = this.minMidi, maxMidi = this.maxMidi) {
       const parsed = new URL((baseUrl || DEFAULT_GPU_WS_URL).trim());
       parsed.searchParams.set('sr', '16000');
       parsed.searchParams.set('format', 'int16');
@@ -405,15 +410,19 @@
       parsed.searchParams.set('hop_ms', '80');
       parsed.searchParams.set('tail_ms', '100');
       parsed.searchParams.set('edge_skip_ms', '20');
+      parsed.searchParams.set('min_midi', String(typeof minMidi === 'number' ? minMidi : CENTER_MIDI_MIN));
+      parsed.searchParams.set('max_midi', String(typeof maxMidi === 'number' ? maxMidi : CENTER_MIDI_MAX));
       parsed.searchParams.set('smooth', 'false');
       if (token) parsed.searchParams.set('token', token);
       else parsed.searchParams.delete('token');
       return parsed.toString();
     }
 
-    connect(url = this.url, token = this.token) {
+    connect(url = this.url, token = this.token, rangeOpts = null) {
       this.url = url || DEFAULT_GPU_WS_URL;
       this.token = token || '';
+      if (rangeOpts && typeof rangeOpts.minMidi === 'number') this.minMidi = rangeOpts.minMidi;
+      if (rangeOpts && typeof rangeOpts.maxMidi === 'number') this.maxMidi = rangeOpts.maxMidi;
       this.active = true;
       this.backoffMs = 2000;
       this._clearReconnect();
@@ -550,6 +559,18 @@
       }
     }
 
+    sendConfig(cfgObj = {}) {
+      if (typeof cfgObj.min_midi === 'number') this.minMidi = cfgObj.min_midi;
+      if (typeof cfgObj.max_midi === 'number') this.maxMidi = cfgObj.max_midi;
+      if (!this.ws || this.ws.readyState !== WebSocket.OPEN) return false;
+      try {
+        this.ws.send(JSON.stringify({ ...(cfgObj || {}), type: 'config' }));
+        return true;
+      } catch {
+        return false;
+      }
+    }
+
     sendEvent(eventName, detail = {}) {
       if (!eventName || !this.ws || this.ws.readyState !== WebSocket.OPEN) return false;
       try {
@@ -626,6 +647,8 @@
   }
 
   GpuChordClient.DEFAULT_GPU_WS_URL = DEFAULT_GPU_WS_URL;
+  GpuChordClient.CENTER_MIDI_MIN = CENTER_MIDI_MIN;
+  GpuChordClient.CENTER_MIDI_MAX = CENTER_MIDI_MAX;
   GpuChordClient.getDefaultGpuServerUrl = getDefaultGpuServerUrl;
   GpuChordClient.deriveHttpUrls = deriveHttpUrls;
   GpuChordClient.downsampleFloatToInt16 = downsampleFloatToInt16;

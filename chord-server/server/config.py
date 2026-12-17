@@ -50,6 +50,12 @@ class ServerConfig:
     edge_skip_ms: float = field(
         default_factory=lambda: float(os.getenv("CHORD_SERVER_EDGE_SKIP_MS", "20.0"))
     )
+    min_midi: int = field(
+        default_factory=lambda: int(os.getenv("CHORD_SERVER_MIN_MIDI", "21"))
+    )
+    max_midi: int = field(
+        default_factory=lambda: int(os.getenv("CHORD_SERVER_MAX_MIDI", "108"))
+    )
     silence_rms_db: float = field(
         default_factory=lambda: float(os.getenv("CHORD_SERVER_SILENCE_DB", "-65.0"))
     )

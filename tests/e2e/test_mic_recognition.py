@@ -148,8 +148,9 @@ class TestMicRecognition(E2ETestCase):
             mon = attach_strict_monitors(page, self.origin)
             page.goto(self.base_url, wait_until="networkidle")
 
-            # Load custom slash sequence "G/B C" inside Preferences
+            # Load custom slash sequence "G/B C" inside Preferences (fixture bass B2 = MIDI 47 < C3)
             open_preferences(page)
+            page.locator("#detectionRangeSelect").select_option("full")
             page.locator("#customSeqInput").fill("G/B C")
             page.locator("#loadCustomSeqBtn").tap()
             close_preferences(page)
